@@ -113,6 +113,30 @@ jobs:
           tests/unit/test_batch_etl.py tests/unit/test_transformations.py
           tests/integration/test_spark_local_job.py
 
+  airflow-dags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pinned Airflow image
+        run: docker build --tag stock-airflow:${{ github.sha }} --file infrastructure/docker/airflow/Dockerfile .
+      - name: Parse EOD DAGs and verify paused schedule
+        run: >-
+          docker run --rm --entrypoint python
+          --volume "$PWD:/workspace:ro"
+          --env PYTHONPATH=/workspace/packages/pipeline/src:/workspace
+          --env AIRFLOW__CORE__LOAD_EXAMPLES=False
+          --env AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////tmp/airflow-ci.db
+          --env AIRFLOW__LOGGING__BASE_LOG_FOLDER=/tmp/airflow-logs
+          stock-airflow:${{ github.sha }}
+          -c "from airflow.models.dagbag import DagBag;
+          b=DagBag(dag_folder='/workspace/orchestration/airflow/dags',include_examples=False,read_dags_from_db=False);
+          assert not b.import_errors, b.import_errors;
+          a=b.dags['eod_research_ingestion']; m=b.dags['eod_research_backfill'];
+          assert a.schedule_interval == '0 1 * * 2-6';
+          assert m.schedule_interval is None;
+          assert a.is_paused_upon_creation and m.is_paused_upon_creation;
+          assert set(a.task_ids) == {'select_session','publish_eod','check_quality','check_materialization'}"
+
   frontend:
     runs-on: ubuntu-latest
     defaults:

@@ -61,7 +61,13 @@ sau khi preflight này được merge.
 
 **P2 bắt đầu 2026-11-29:** consumer mới của `market_price_validated` trên
 `upr/p2-streaming` đã được tách khỏi Spark legacy; migration, Gold-gated sink,
-checkpoint và bằng chứng replay/restart nằm trong [P2 streaming](p2-streaming.md).
+checkpoint, DAG EOD XNYS, monitor và bằng chứng replay/restart/restore nằm
+trong [P2 streaming](p2-streaming.md). P2 đã đạt gate triển khai **local EOD
+research**: replay một phiên 10 mã ba lần không nhân bản sink, Airflow DAG
+test qua cả lịch nghỉ và phiên hợp lệ, PostgreSQL/checkpoint snapshot đã được
+kiểm tra. Kích hoạt scheduler trên phiên mới, kiểm chứng alert ngoài Compose
+và RPO/RTO pilot vẫn là gate vận hành trước pilot, không được suy ra từ test
+local.
 Branch P2 tạm tách từ preflight khi PR #5 còn mở, và sẽ đổi base sau khi
 preflight merge vào `main`.
 
