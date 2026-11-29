@@ -50,12 +50,14 @@ gate của các pha tiếp theo.
 **P1 bắt đầu 2026-11-27:** owner chọn phạm vi EOD research với YFinance.
 Contract, quality run, Bronze/Silver/Gold, Kafka raw/validated/DLQ và cách
 vận hành được ghi tại [P1 data contract](p1-data-contract.md) trên branch
-`upr/p1-data-contract`. Gate P1 cần CI branch pass trước khi merge.
+`upr/p1-data-contract`. PR #4 đã qua CI và merge vào `main` tại `21f89c55`
+ngày 2026-11-29.
 
 **P2 preflight 2026-11-29:** branch `upr/p2-preflight` tách từ P1 khi PR #4
-chưa merge vào `main`. Quyết định handoff validated-topic → Gold, xử lý run
-thiếu bản ghi và tắt lịch tự chạy DAG cũ được ghi tại
-[P2 preflight](p2-preflight.md). Branch P2 chính vẫn cần base `main` sau P1.
+chưa merge vào `main`; PR #5 hiện target `main`. Quyết định handoff
+validated-topic → Gold, xử lý run thiếu bản ghi và tắt lịch tự chạy DAG cũ
+được ghi tại [P2 preflight](p2-preflight.md). Branch P2 chính cần base `main`
+sau khi preflight này được merge.
 
 ### Quy ước branch theo pha
 

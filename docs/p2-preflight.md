@@ -4,12 +4,11 @@ Updated: 2026-11-29. Branch: `upr/p2-preflight`.
 
 ## Branch and release boundary
 
-P1 is complete on `upr/p1-data-contract`; PR #4 passed its branch and PR CI
-gates. P2's roadmap base is `main` after P1. The requested preflight branch
-was created from the P1 head because PR #4 is still unmerged. The automatic
-approval review rejected a direct merge to protected/default `main` without
-explicit authorization. Retarget or rebase this branch after P1 is merged;
-do not represent the branch as based on `main` yet.
+P1 PR #4 passed its branch and PR CI gates and was merged into `main` as
+`21f89c55` on 2026-11-29. The preflight branch was created from the P1 head
+before that merge. PR #5 now targets `main` and its diff contains only the
+preflight changes. The P2 implementation branch should start from `main`
+after this preflight is merged.
 
 The product remains **EOD research with YFinance**, not realtime or a pilot.
 The P2 DAG and Spark work must preserve that label and the P1 quality gate.
