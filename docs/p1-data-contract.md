@@ -1,6 +1,6 @@
 # P1 market-price data contract and research operating policy
 
-Updated: 2026-11-27. Branch: `upr/p1-data-contract`.
+Updated: 2026-11-29. Branch: `upr/p1-data-contract`.
 
 ## Source decision and limits
 
@@ -65,6 +65,9 @@ their output. Model evaluation/promotion still needs the P3 gate before pilot.
 - Gold carries the accepted bar, `bar_version=1`, `as_of_time`, Bronze ID and
   quality run ID. The API uses YFinance Gold first, with the legacy table as a
   research fallback while historical backfill is incomplete.
+- Replay of an already approved bar keeps its Silver and Gold quality-run
+  provenance. A valid Silver bar left by a failed run may instead be approved
+  by a later clean run; the replay then becomes its quality-run provenance.
 
 ## Local operation
 
@@ -99,6 +102,12 @@ duplicates and no increase in Silver/Gold counts. Fixture rows are isolated by
 `source='fixture'` in the local development database and are excluded from the
 dashboard's YFinance Gold query.
 
+The isolated CI database drill now covers a full 24-hour EOD window for all ten
+default symbols and replays the same window: Bronze gains ten delivery records,
+while Silver and Gold remain at ten logical bars. It also verifies that replay
+preserves previously approved lineage and that a clean replay can promote a
+valid Silver bar retained from a failed run.
+
 A manual YFinance AAPL EOD publish also passed on 2026-11-27. Its Gold row
 traces back to the 2026-11-25 XNYS session, with separate retrieval and
 availability timestamps. The dashboard API returned `source=yfinance`,
@@ -106,6 +115,34 @@ availability timestamps. The dashboard API returned `source=yfinance`,
 completed session. The reverse proxy returned HTTP 200 for the page and stock
 endpoint. One bar is insufficient for long-window indicators; those fields
 are JSON `null`, not invented numbers.
+
+On 2026-11-29, a default-universe YFinance publish delivered ten records in
+run `31504311b8b7453ea4e5fbf4b1adeaf6`; its quality run passed with ten
+accepted, zero duplicate and zero rejected records. The local database then
+held YFinance Gold bars for all ten symbols. Dashboard API checks for AAPL,
+MSFT and NVDA returned `source=yfinance`, `data_tier=gold` and `stale=false`.
+Earlier local Gold rows created before the quality-approval timestamp fix were
+reconciled in place: nine `as_of_time` values were raised to their run's
+`finished_at`; a follow-up query found zero remaining violations. This changed
+no bar values or row counts. Eleven previously replayed local Silver rows had
+their `quality_run_id` restored from the approved Gold row in one transaction;
+the follow-up Silver/Gold mismatch count was zero.
+
+The branch and pull-request CI runs for `4d7d8fcb` passed all five jobs on
+2026-11-29, including migration/replay, frontend, Spark, image scans and
+dashboard smoke. The worker image upgrades OS packages at build time; the
+scanned image contains the fixed `libzstd1` package.
+
+## Migration mechanism decision
+
+P1 keeps the P0 checksum-enforced, versioned SQL migration runner instead of
+adding Alembic alongside it. It already supports transactional apply,
+rollback, checksum checks and clean-database CI validation. A second migration
+history would create competing schema owners. The deployment mechanism is
+`scripts/migrate.py` plus the tracked files under `infrastructure/migrations`;
+database dumps remain for backup/restore, not schema deployment. Migrating to
+Alembic later requires a single-history conversion plan and a tested upgrade
+path for existing databases.
 
 ## P0 checksum reconciliation on the local development database
 
@@ -126,8 +163,9 @@ own schema comparison before any checksum reconciliation.
 
 ## Remaining P1 acceptance work
 
-- Run the full CI branch gate. The ten-symbol one-session replay proves
-  idempotency mechanics, not production throughput or measured SLA capacity.
+- The ten-symbol one-session replay proves idempotency mechanics, not
+  production throughput or measured SLA capacity. No recurring EOD schedule
+  or restore-time measurement is claimed in P1.
 - Decide whether a pilot provider/license and measured RPO/RTO are required
   before changing the product label or opening a pilot. They are outside the
   owner's EOD research choice for this phase.

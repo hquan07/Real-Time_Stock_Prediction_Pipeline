@@ -12,6 +12,7 @@ import os
 import psycopg2
 
 from stock_pipeline.config.settings import DatabaseSettings
+from stock_pipeline.ingestion.fetcher.tickers import DEFAULT_TICKERS
 from stock_pipeline.ingestion.market_price.contract import SCHEMA, encode_event, make_event
 from stock_pipeline.ingestion.market_price.store import MarketPriceStore, RAW_TOPIC
 
@@ -27,9 +28,10 @@ def _ms(day: int) -> int:
     return int(datetime(2024, 1, day, 21, tzinfo=timezone.utc).timestamp() * 1000)
 
 
-def _event(day: int, *, close: float = 101.0, symbol: str = "AAPL") -> bytes:
+def _event(day: int, *, close: float = 101.0, symbol: str = "AAPL",
+           source: str = "yfinance") -> bytes:
     event = make_event(
-        source="yfinance", symbol=symbol, event_time_ms=_ms(day),
+        source=source, symbol=symbol, event_time_ms=_ms(day),
         interval="1d", open_price=100.0, high=105.0, low=99.0,
         close=close, volume=1000,
     )
@@ -83,6 +85,10 @@ def main() -> None:
                          allow_historical=True) == "duplicate"
     with psycopg2.connect(**settings.connect_kwargs()) as connection:
         assert _counts(connection) == (4, 2, 2, 0, 2)
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT count(*) FROM public.market_price_silver
+                              WHERE quality_run_id = 'p1-test-good'""")
+            assert cursor.fetchone() == (2,)
 
     # A failed run may retain an inspected Silver row but cannot publish Gold.
     assert store.process(_event(4), topic=RAW_TOPIC, partition=0, offset=4,
@@ -128,7 +134,47 @@ def main() -> None:
                          allow_historical=True) == "rejected"
     with psycopg2.connect(**settings.connect_kwargs()) as connection:
         assert _counts(connection) == (9, 5, 2, 2, 4)
-    print("P1 storage drill passed: replay deduplicated; invalid, missing-bar and unknown-schema runs blocked from Gold")
+
+    # A valid Silver row from a failed run can be approved by a clean replay;
+    # already approved rows above retain their original run provenance.
+    assert store.process(_event(4), topic=RAW_TOPIC, partition=0, offset=6,
+                         run_id="p1-test-recover", expected_records=1,
+                         allow_historical=True) == "duplicate"
+    with psycopg2.connect(**settings.connect_kwargs()) as connection:
+        assert _counts(connection) == (10, 5, 3, 2, 5)
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT s.quality_run_id, g.quality_run_id
+                              FROM public.market_price_silver s
+                              JOIN public.market_price_gold_bars g USING (event_id)
+                              WHERE s.symbol = 'AAPL' AND s.event_time_utc = to_timestamp(%s / 1000.0)""",
+                           (_ms(4),))
+            assert cursor.fetchone() == ("p1-test-recover", "p1-test-recover")
+
+    # A complete EOD universe for one 24-hour window must pass once; replaying
+    # that same window retains its ten logical Gold bars and their provenance.
+    assert len(DEFAULT_TICKERS) == 10
+    for index, symbol in enumerate(DEFAULT_TICKERS):
+        assert store.process(_event(11, symbol=symbol, source="fixture"),
+                             topic=RAW_TOPIC, partition=0, offset=20 + index,
+                             run_id="p1-test-universe", expected_records=10,
+                             allow_historical=True) == "accepted"
+    with psycopg2.connect(**settings.connect_kwargs()) as connection:
+        assert _counts(connection) == (20, 15, 13, 2, 15)
+    for index, symbol in enumerate(DEFAULT_TICKERS):
+        assert store.process(_event(11, symbol=symbol, source="fixture"),
+                             topic=RAW_TOPIC, partition=0, offset=30 + index,
+                             run_id="p1-test-universe-replay", expected_records=10,
+                             allow_historical=True) == "duplicate"
+    with psycopg2.connect(**settings.connect_kwargs()) as connection:
+        assert _counts(connection) == (30, 15, 13, 2, 15)
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT count(*) FROM public.market_price_gold_bars
+                              WHERE source = 'fixture' AND quality_run_id = 'p1-test-universe'""")
+            assert cursor.fetchone() == (10,)
+            cursor.execute("""SELECT status, duplicate_records FROM public.data_quality_runs
+                              WHERE run_id = 'p1-test-universe-replay'""")
+            assert cursor.fetchone() == ("passed", 10)
+    print("P1 storage drill passed: 24-hour EOD universe replay deduplicated, lineage stable, failed-run recovery promoted, invalid runs blocked")
 
 
 if __name__ == "__main__":

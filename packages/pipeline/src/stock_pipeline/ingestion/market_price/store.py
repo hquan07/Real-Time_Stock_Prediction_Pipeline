@@ -193,8 +193,13 @@ class MarketPriceStore:
                             duplicate = True
                             cursor.execute(
                                 """UPDATE public.market_price_silver
-                                   SET quality_run_id = %s WHERE event_id = %s""",
-                                (run_id, event_id),
+                                   SET quality_run_id = %s
+                                   WHERE event_id = %s
+                                     AND NOT EXISTS (
+                                       SELECT 1 FROM public.market_price_gold_bars
+                                       WHERE event_id = %s
+                                     )""",
+                                (run_id, event_id, event_id),
                             )
 
                 if failures:

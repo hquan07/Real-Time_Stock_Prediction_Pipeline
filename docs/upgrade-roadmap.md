@@ -160,7 +160,7 @@ docs/  notebooks/  data/          # data là Git-ignored runtime/local data
 - **Bronze:** append-only raw events, payload gốc, source metadata và ingest timestamp.
 - **Silver:** event validated/deduplicated/canonicalized; primary/unique key rõ ràng; UTC trong storage.
 - **Gold:** bar/features đã versioned, chỉ gồm dữ liệu biết được tại `as_of_time`.
-- Tạo Alembic migrations thay cho database dump như cơ chế deploy schema. Tạo index theo `(symbol, event_time)` và partition theo thời gian khi volume yêu cầu.
+- Dùng versioned SQL migrations có checksum, apply/rollback và CI trên database trống thay cho database dump để deploy schema. P1 giữ một migration history hiện có; xem quyết định trong [P1 data contract](p1-data-contract.md). Tạo index theo `(symbol, event_time)` và partition theo thời gian khi volume yêu cầu.
 - Áp dụng upsert/idempotency; ghi raw và processed không dùng `toPandas()` hoặc `to_sql()` không kiểm soát transaction ở đường streaming.
 - Lưu data quality results cùng batch/run ID.
 
