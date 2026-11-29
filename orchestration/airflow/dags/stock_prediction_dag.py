@@ -22,11 +22,11 @@ default_args = {
 with DAG(
     'stock_prediction_pipeline',
     default_args=default_args,
-    description='Real-time stock data pipeline for prediction',
-    schedule_interval='0 9 * * 1-5',  # 9 AM weekdays
+    description='Legacy manual research pipeline; P2 will replace its schedule',
+    schedule=None,
     catchup=False,
     max_active_runs=1,
-    tags=['stock', 'prediction', 'pipeline'],
+    tags=['stock', 'prediction', 'legacy-manual'],
 ) as dag:
 
     start = EmptyOperator(task_id='start')
