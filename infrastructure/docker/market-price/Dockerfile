@@ -1,5 +1,9 @@
 FROM python:3.12-slim
 
+RUN apt-get update && \
+    apt-get upgrade --yes && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY constraints-python.txt /app/constraints-python.txt
 COPY requirements-market-price.txt /app/requirements-market-price.txt
