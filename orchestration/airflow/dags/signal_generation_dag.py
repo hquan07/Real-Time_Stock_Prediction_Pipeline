@@ -16,7 +16,8 @@ with DAG(
     'signal_generation_dag',
     default_args=default_args,
     description='Generate daily trading signals based on model inference and RSI',
-    schedule_interval='0 17 * * *',  # Run at 5 PM daily (after market close)
+    schedule_interval=None,
+    is_paused_upon_creation=True,
     start_date=datetime(2023, 1, 1),
     catchup=False,
     tags=['trading', 'signals', 'ml'],

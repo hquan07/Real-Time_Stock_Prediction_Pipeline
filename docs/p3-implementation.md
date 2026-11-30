@@ -1,4 +1,4 @@
-# P3 implementation — development evaluation slice
+# P3 implementation — research candidates and promotion boundary
 
 Updated: 2026-11-30. Branch: `upr/p3-ml-validation`, stacked on
 `upr/p3-preflight` while PR #7 is open.
@@ -11,8 +11,8 @@ quality/availability metadata, universe, row count and duplicate sessions.
 The source is retrospectively retrieved, so the report is **research only**.
 Historical point-in-time availability and a corporate-action policy remain
 unproved. The last 30 sessions start on 2026-10-16 and are sealed before
-feature or target generation. No model is saved or activated; no signal is
-published.
+feature or target generation. Research candidate models may be stored locally;
+none is activated and no signal is published.
 
 The versioned [feature contract](../packages/pipeline/src/stock_pipeline/ml/research_feature_contract.json)
 defines the seven price features, units, lookback, null policy and one-session
@@ -31,9 +31,12 @@ Flat predictions have zero direction coverage and no direction accuracy.
 ## Reproduce locally
 
 The manifest and report are ignored local research artifacts. Run only from a
-clean checkout; pass its exact commit SHA. The project Spark image currently
-supplies Python 3.8.10, pandas 2.0.3, NumPy 1.24.4 and scikit-learn 1.3.2.
-The image tag is not yet an immutable ML environment lock.
+clean checkout; pass its exact commit SHA. The initial evaluation used the
+project Spark image with Python 3.8.10, pandas 2.0.3, NumPy 1.24.4 and
+scikit-learn 1.3.2. Candidate training now uses the dedicated
+`infrastructure/docker/ml-p3/Dockerfile`: Python 3.12 base image pinned by
+digest and resolved packages pinned in `requirements-ml-p3.lock`. Loading a
+champion from a different Python/NumPy/pandas/scikit-learn/joblib runtime fails.
 
 ```bash
 git status --porcelain
@@ -53,6 +56,49 @@ The report write is create-only. A rerun needs a new output name or an explicit
 manual removal of the old local report. Source data, registry and holdout are
 not mutated by the evaluation command.
 
+## Candidate training and inference
+
+The legacy `run_train.py` path is retired and fails closed. Its old 80/20 split,
+row-order walk-forward and `latest.json` auto-activation cannot be used for P3.
+The legacy registry rejects writes by default. Training and signal DAGs have
+no schedule and start paused; direct legacy signal generation also fails
+closed. These changes must be deployed before any old Airflow DAG resumes.
+
+The P3 candidate workflow reads the same fingerprint-checked, quality-passed
+Gold manifest as evaluation. It fits one model per symbol only on development
+rows and saves each candidate without activation. The local, ignored bundle
+contains model files, SHA-256 checksums, evaluation, feature contract, pinned
+runtime lock, model card and a mutable audit status. `champion.json` is created
+only after `candidate → validated → paper → champion` approvals; pointer
+replacement and rollback are atomic. The current retrospective evaluation is
+rejected at the first transition even if an approval record claims otherwise.
+Only owner-controlled local bundles may be loaded because joblib uses pickle.
+
+```bash
+docker build -t stock-p3-ml:dev -f infrastructure/docker/ml-p3/Dockerfile .
+P3_CODE_SHA="$(git rev-parse HEAD)"
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/backups:/out:rw" \
+  stock-p3-ml:dev python scripts/p3_create_candidates.py \
+  --manifest /out/p3-research-manifest-20261127.json \
+  --registry /out/p3-candidate-registry \
+  --model ridge --code-sha "$P3_CODE_SHA"
+```
+
+Use `scripts/p3_registry.py --registry <path> --version <version>` to inspect a
+candidate. A future transition requires a separate approval JSON file with
+approver, decision ID and gate evidence; the CLI and registry reject the
+current retrospective candidates. Promotion records are operator-supplied,
+so production identity verification and external review remain necessary.
+
+P3 research inference requires an explicitly approved champion, a completed
+as-of session and availability cutoff. It reads only passed YFinance daily
+Gold, deduplicated by symbol/session, checks that all requested symbols have
+as-of features, and returns prediction lineage (`event_id`, quality run,
+model/data/code/feature versions). It has no fallback model and cannot persist
+predictions or publish signals before P4. On today's candidate registry it
+correctly returns `No approved P3 champion`.
+
 ## Initial result and next gates
 
 The frozen 2,520-row manifest produces 2,110 development feature rows. Across
@@ -62,11 +108,14 @@ Ridge 0.02614 and moving-average-5 0.03129. Both trained models miss the best
 baseline overall. These are retrospective development results only; the
 holdout remains unopened and no model is promotion eligible.
 
-To finish P3, connect the Gold/as-of contract to the production training and
-inference entrypoints; remove legacy sample fallback and mismatched stream
-source. Add a pinned ML image and governed candidate artifact bundle with
-scaler, contract, data/code lineage, checksums, approval states, atomic
-activation and rollback. Define owner-approved metrics and corporate-action
-policy, obtain a prospective confirmation window, then open the sealed holdout
-once for a release candidate. Add calibration, drift and missingness monitoring
-and a model card. Signal publication remains gated by P4 risk/backtest work.
+The code path for research candidate creation, governance and fail-closed
+inference is implemented. **P3's release gate is still closed.** The current
+snapshot is a historical retrieval, not point-in-time data; both models miss
+the best development baseline in all five folds. An owner-approved
+corporate-action policy and numerical quality/performance thresholds are
+missing. No prospective confirmation window has accrued, the sealed holdout
+has not been opened, and no champion/rollback drill can be exercised on a
+genuinely eligible model. MLflow tracking, calibrated uncertainty and live
+drift/missingness/post-label monitoring remain unverified. Do not infer pilot
+readiness from code tests or synthetic approval fixtures. Signal publication
+remains gated by P4 risk/backtest work.

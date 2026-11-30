@@ -23,7 +23,8 @@ with DAG(
     'stock_prediction_pipeline',
     default_args=default_args,
     description='Real-time stock data pipeline for prediction',
-    schedule_interval='0 9 * * 1-5',  # 9 AM weekdays
+    schedule_interval=None,
+    is_paused_upon_creation=True,
     catchup=False,
     max_active_runs=1,
     tags=['stock', 'prediction', 'pipeline'],

@@ -75,6 +75,16 @@ tập phát triển. Kết quả và các gate chưa đạt ghi tại
 training/inference runtime cũ chưa chuyển sang contract mới và chưa có model
 được promote.
 
+**P3 tiếp tục 2026-11-30:** training legacy đã fail closed; inference P3 đọc
+passed Gold theo availability cutoff và chỉ chạy research no-save khi có
+champion được phê duyệt. Candidate registry mới lưu checksum, feature
+contract, model card, environment lock và approval history, không tự sửa
+pointer champion. Runtime ML có base digest/dependency lock; DAG training và
+signal không còn lịch tự động. Bằng chứng và các gate thực nghiệm chưa đạt
+được cập nhật tại [P3 implementation](p3-implementation.md). P3 chưa đủ điều
+kiện kết thúc vì model không vượt baseline và chưa có dữ liệu point-in-time,
+prospective confirmation hay threshold/policy do owner phê duyệt.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.

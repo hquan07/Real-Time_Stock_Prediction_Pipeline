@@ -59,6 +59,10 @@ def main() -> int:
     )
     report["manifest_snapshot_at"] = manifest_report["snapshot_at"]
     report["manifest_rows"] = manifest_report["rows"]
+    report["source"] = manifest_report["source"]
+    report["interval"] = manifest_report["interval"]
+    report["availability_mode"] = manifest_report["availability_mode"]
+    report["quality_run_ids"] = sorted(frame["quality_run_id"].unique().tolist())
     report["development_feature_rows"] = len(features)
     report["runtime"] = {
         "python": platform.python_version(), "numpy": numpy.__version__,

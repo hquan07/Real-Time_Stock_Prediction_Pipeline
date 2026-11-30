@@ -10,6 +10,7 @@ def temp_registry(tmp_path, monkeypatch):
     """Fixture to set up a temporary model registry directory."""
     registry_dir = tmp_path / "registry"
     monkeypatch.setattr("src.machine_learning.model_registry.REGISTRY_DIR", str(registry_dir))
+    monkeypatch.setenv("ALLOW_LEGACY_MODEL_REGISTRY_WRITE", "1")
     return str(registry_dir)
 
 def test_save_and_load_model(temp_registry):
@@ -54,3 +55,9 @@ def test_load_latest_model_not_found(temp_registry):
 def test_load_model_version_not_found(temp_registry):
     with pytest.raises(FileNotFoundError):
         ModelRegistry.load_model_version("non_existent_version")
+
+
+def test_legacy_registry_write_is_disabled_by_default(temp_registry, monkeypatch):
+    monkeypatch.delenv("ALLOW_LEGACY_MODEL_REGISTRY_WRITE", raising=False)
+    with pytest.raises(RuntimeError, match="auto-activation is disabled"):
+        ModelRegistry.save_model({}, None, [], {}, "rf")
