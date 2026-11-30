@@ -36,7 +36,10 @@ Mục tiêu là chuyển dự án từ một MVP phục vụ học tập/demo th
 | 4. Signal, risk & backtest | Tuần 9–10 | Pha 3 | Signal có rule rõ, chi phí giao dịch, benchmark và paper-trading |
 | 5. Product & observability | Tuần 11–12 | Pha 2–4 | Dashboard dùng dữ liệu thật, alerting, runbook và UAT pilot |
 
-Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Không bắt đầu pha kế tiếp khi gate của pha trước chưa đạt.
+Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Một pha chỉ
+phụ thuộc các pha ghi trong cột phụ thuộc; P3 có thể phát triển trên P1 Gold
+song song với P2. Không kích hoạt model/signal runtime hoặc ghép sink P2 khi
+gate của thành phần tương ứng chưa đạt.
 
 Chi tiết thực thi và các điều kiện còn chặn P0 được ghi tại [preflight README](preflight/README.md).
 
@@ -50,7 +53,18 @@ gate của các pha tiếp theo.
 **P1 bắt đầu 2026-11-27:** owner chọn phạm vi EOD research với YFinance.
 Contract, quality run, Bronze/Silver/Gold, Kafka raw/validated/DLQ và cách
 vận hành được ghi tại [P1 data contract](p1-data-contract.md) trên branch
-`upr/p1-data-contract`. Gate P1 cần CI branch pass trước khi merge.
+`upr/p1-data-contract`. PR #4 đã qua CI và merge vào `main` tại `21f89c55`
+ngày 2026-11-29.
+
+**P3 preflight 2026-11-30:** branch `upr/p3-preflight` tách từ `main` sau P1.
+P3 dùng P1 YFinance Gold làm nguồn nghiên cứu, không phụ thuộc sink P2; quyết
+định về cửa sổ dữ liệu, cutoff, holdout, provenance và gate activation nằm tại
+[P3 preflight](p3-preflight.md). PR #5 (tắt lịch DAG legacy) và PR #6 (P2
+streaming) vẫn mở tại thời điểm rà soát. Chỉ chạy runtime ML sau khi thay đổi
+an toàn DAG legacy từ PR #5 có mặt trong nhánh triển khai; PR #6 chỉ cần khi
+P3 chủ đích tiêu thụ sink P2. Backfill YFinance lịch sử đã qua quality và
+đóng băng 252 phiên/10 mã cho nghiên cứu hồi cứu; dữ liệu này không chứng minh
+historical point-in-time availability hoặc đủ điều kiện promote model.
 
 ### Quy ước branch theo pha
 
@@ -62,7 +76,8 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P0 Baseline & security | `upr/p0-foundation` | Tag/commit preflight đã xác nhận | Secrets, repository hygiene, CI và smoke test đạt gate |
 | P1 Data contract & storage | `upr/p1-data-contract` | `main` sau P0 | Contract, migrations, quality gate và replay test đạt |
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
-| P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau P1; chỉ ghép P2 khi cần runtime | Walk-forward, baseline, lineage và promotion gate đạt |
+| P3 Preflight | `upr/p3-preflight` | `main` sau P1 | Chốt hợp đồng dữ liệu/đánh giá và inventory có kết quả rõ ràng |
+| P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau khi P3 preflight merge; có thể stack trên preflight khi chờ review; chỉ ghép P2 khi cần sink | Walk-forward, baseline, lineage và promotion gate đạt |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
 | P5 Product & observability | `upr/p5-pilot-operations` | `main` sau P2–P4 | UAT, monitoring, backup/restore và pilot go/no-go đạt |
 
