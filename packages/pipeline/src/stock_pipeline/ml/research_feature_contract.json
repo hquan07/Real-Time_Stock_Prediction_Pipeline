@@ -1,0 +1,17 @@
+{
+  "version": "p3-price-only-features-v1",
+  "source": "passed YFinance daily Gold snapshot",
+  "event_time": "XNYS session date, UTC normalized",
+  "availability": "retrospective retrieval and quality approval; not point-in-time historical",
+  "null_policy": "drop rows lacking a complete 10-session lookback or next-session target; reject nonfinite values",
+  "features": [
+    {"name": "log_return", "dtype": "float64", "unit": "log return", "lookback_sessions": 1},
+    {"name": "ma_5", "dtype": "float64", "unit": "USD/share", "lookback_sessions": 5},
+    {"name": "ma_10", "dtype": "float64", "unit": "USD/share", "lookback_sessions": 10},
+    {"name": "volatility_10", "dtype": "float64", "unit": "log return standard deviation", "lookback_sessions": 11},
+    {"name": "close_lag_1", "dtype": "float64", "unit": "USD/share", "lookback_sessions": 1},
+    {"name": "close_lag_5", "dtype": "float64", "unit": "USD/share", "lookback_sessions": 5},
+    {"name": "close_lag_10", "dtype": "float64", "unit": "USD/share", "lookback_sessions": 10}
+  ],
+  "target": {"name": "target_return", "dtype": "float64", "unit": "next-session log return", "horizon_sessions": 1}
+}

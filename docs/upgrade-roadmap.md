@@ -66,6 +66,15 @@ P3 chủ đích tiêu thụ sink P2. Backfill YFinance lịch sử đã qua qual
 đóng băng 252 phiên/10 mã cho nghiên cứu hồi cứu; dữ liệu này không chứng minh
 historical point-in-time availability hoặc đủ điều kiện promote model.
 
+**P3 bắt đầu 2026-11-30:** branch `upr/p3-ml-validation` stack trên
+`upr/p3-preflight`. Slice đầu tiên thêm feature contract, kiểm tra fingerprint
+snapshot, feature theo từng mã, parity as-of/offline, walk-forward cùng ranh
+giới ngày và purge target chạm validation; report so với ba baseline chỉ dùng
+tập phát triển. Kết quả và các gate chưa đạt ghi tại
+[P3 implementation](p3-implementation.md). Holdout chưa được chấm điểm;
+training/inference runtime cũ chưa chuyển sang contract mới và chưa có model
+được promote.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
