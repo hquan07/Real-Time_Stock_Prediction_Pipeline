@@ -16,6 +16,14 @@ from .store import MarketPriceStore, RAW_TOPIC
 logger = logging.getLogger(__name__)
 
 
+def drain_outbox(store: MarketPriceStore, producer: KafkaProducer) -> int:
+    """A completed quality run may create more than one outbox page."""
+    total = 0
+    while sent := store.publish_outbox(producer):
+        total += sent
+    return total
+
+
 def run() -> None:
     kafka = KafkaSettings.from_env()
     registry = SchemaRegistry(os.getenv("KAFKA_SCHEMA_REGISTRY_URL", "http://schema-registry:8081"))
@@ -31,8 +39,7 @@ def run() -> None:
         auto_offset_reset="earliest", max_poll_records=100,
     )
     try:
-        while store.publish_outbox(producer):
-            pass
+        drain_outbox(store, producer)
         for record in consumer:
             headers = dict(record.headers or [])
             run_id = headers.get(b"run_id") or headers.get("run_id")
@@ -53,7 +60,7 @@ def run() -> None:
                 TopicPartition(record.topic, record.partition):
                     OffsetAndMetadata(record.offset + 1, "", -1),
             })
-            store.publish_outbox(producer)
+            drain_outbox(store, producer)
             logger.info("market_price record=%s partition=%s offset=%s result=%s",
                         record.topic, record.partition, record.offset, outcome)
     finally:
