@@ -99,6 +99,12 @@ model/data/code/feature versions). It has no fallback model and cannot persist
 predictions or publish signals before P4. On today's candidate registry it
 correctly returns `No approved P3 champion`.
 
+On the frozen 2026-11-27 manifest, the dedicated runtime created one Ridge
+and one Random Forest candidate at code commit `12d8f601`; each bundle has ten
+symbol models and passed checksum inspection. Both remained in `candidate`
+with zero approval events; neither `champion.json` nor legacy `latest.json`
+was created. The development baseline gate was 0/5 folds for each model.
+
 ## Initial result and next gates
 
 The frozen 2,520-row manifest produces 2,110 development feature rows. Across
