@@ -103,6 +103,12 @@ class ResearchRegistry:
                 "development_validation_last_session": evaluation["folds"][-1]["validation_last_session"],
                 "holdout_first_session": evaluation["holdout_first_session"],
                 "performance": evaluation["metrics"]["overall"][model_type],
+                "calibration_diagnostic": evaluation.get(
+                    "calibration_diagnostic", {}
+                ).get(model_type),
+                "point_in_time_window_ready": evaluation.get(
+                    "point_in_time_audit", {}
+                ).get("point_in_time_window_ready", False),
                 "baseline_gate": evaluation["development_baseline_gate"][model_type],
                 "monitoring_thresholds": None,
                 "limitations": ["historical point-in-time availability unproved",
@@ -134,7 +140,9 @@ class ResearchRegistry:
                                 "not approved for signals or trading"],
             }
             _write_json(stage / "metadata.json", metadata)
-            _write_json(stage / "status.json", {"state": "candidate", "history": []})
+            _write_json(stage / "status.json", {
+                "state": "candidate", "history": [], "tracking_run_id": None,
+            })
             os.rename(stage, destination)
         return version
 
@@ -160,6 +168,17 @@ class ResearchRegistry:
             raise ValueError("Candidate lineage mismatch")
         return metadata, status, evaluation
 
+    def attach_tracking(self, version: str, run_id: str) -> None:
+        if not re.fullmatch(r"[0-9a-f]{32}", run_id):
+            raise ValueError("Invalid MLflow run ID")
+        _, status, _ = self.inspect(version)
+        if status["state"] != "candidate":
+            raise ValueError("Tracking can only be linked to a candidate")
+        if status.get("tracking_run_id") not in (None, run_id):
+            raise ValueError("Candidate already has a different MLflow run")
+        status["tracking_run_id"] = run_id
+        _replace_json(self._directory(version) / "status.json", status)
+
     def transition(self, version: str, target: str, approval: dict) -> None:
         metadata, status, evaluation = self.inspect(version)
         current = status["state"]
@@ -173,9 +192,13 @@ class ResearchRegistry:
         evidence = approval.get("evidence", {})
         if target == "validated":
             gate = evaluation["development_baseline_gate"][metadata["model_type"]]
-            if evaluation.get("evaluation_type") == "retrospective_development_only" or (
+            if not status.get("tracking_run_id") or evaluation.get(
+                "evaluation_type"
+            ) == "retrospective_development_only" or (
                 evaluation.get("availability_mode") != "point_in_time"
-            ) or not gate["beats_best_baseline_all_folds"] or not all(
+            ) or evaluation.get("point_in_time_audit", {}).get(
+                "point_in_time_window_ready"
+            ) is not True or not gate["beats_best_baseline_all_folds"] or not all(
                 evidence.get(key) is True for key in (
                     "point_in_time_data_verified", "corporate_action_policy_approved",
                     "quality_thresholds_approved",

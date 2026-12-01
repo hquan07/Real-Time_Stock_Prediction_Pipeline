@@ -85,6 +85,13 @@ signal không còn lịch tự động. Bằng chứng và các gate thực nghi
 kiện kết thúc vì model không vượt baseline và chưa có dữ liệu point-in-time,
 prospective confirmation hay threshold/policy do owner phê duyệt.
 
+**P3 gate audit 2026-11-30:** kiểm tra thời điểm quality-approved so với
+09:30 New York phiên kế tiếp cho thấy cả 10 mã đều có 0/251 phiên phù hợp
+trong manifest backfill; 2 model cùng đạt 0/5 fold vượt baseline. Đã thêm
+read-only gate audit, chẩn đoán calibration và hàm đo missingness/PSI/hiệu
+năng khi có nhãn. Kết quả vẫn là no-go; chỉ dữ liệu thu thập đúng thời điểm
+ở các phiên mới và một candidate vượt baseline mới có thể mở lại gate.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.

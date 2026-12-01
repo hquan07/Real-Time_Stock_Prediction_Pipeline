@@ -40,6 +40,7 @@ def main() -> int:
         "development_baseline_gate": evaluation["development_baseline_gate"]
         [metadata["model_type"]],
         "approval_events": len(status["history"]),
+        "tracking_run_id": status.get("tracking_run_id"),
     }, sort_keys=True))
     return 0
 

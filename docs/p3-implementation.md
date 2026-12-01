@@ -27,6 +27,9 @@ training. Each fold compares Ridge and Random Forest with zero return,
 previous close and five-session moving-average baselines; metrics cover return
 RMSE/MAE, direction accuracy with coverage, each symbol and volatility regime.
 Flat predictions have zero direction coverage and no direction accuracy.
+The report now also includes a binned out-of-fold mean-return calibration
+diagnostic. It measures bias; it does not certify prediction intervals or
+uncertainty calibration.
 
 ## Reproduce locally
 
@@ -52,9 +55,43 @@ docker run --rm --user "$(id -u):$(id -g)" --entrypoint python3 \
   --code-sha "$P3_CODE_SHA"
 ```
 
-The report write is create-only. A rerun needs a new output name or an explicit
-manual removal of the old local report. Source data, registry and holdout are
-not mutated by the evaluation command.
+The report write is create-only. A rerun needs a new output name. Source data,
+registry and holdout are not mutated by the evaluation command.
+
+`scripts/p3_gate_audit.py` compares each Gold row's quality-approved
+availability with 09:30 New York time on its next observed XNYS session. It
+does not read return labels. Run it with the frozen manifest and a development
+report to see machine-readable no-go codes:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/backups:/out:ro" stock-p3-ml:dev \
+  python scripts/p3_gate_audit.py \
+  --manifest /out/p3-research-manifest-20261127.json \
+  --evaluation /out/p3-development-evaluation-20261127.json
+```
+
+Exit 2 is expected until an eligible window exists. On the 2026-11-27 frozen
+snapshot, each of the ten symbols has **0/251** comparable sessions approved
+before the next open and a contiguous eligible suffix of zero. The two no-go
+codes are `NO_POINT_IN_TIME_WINDOW` and
+`NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS`. Backfilling again cannot change the
+historical availability of those bars.
+
+To accumulate prospective evidence, run the existing P1 EOD publisher after
+the 3-hour close grace period on each completed XNYS session and before the
+next open; keep the worker, quality and Gold path healthy. This is an operator
+runbook, not an enabled schedule:
+
+```bash
+docker compose --env-file .env --profile p1 run --rm --no-deps \
+  --entrypoint python market-price-worker \
+  -m stock_pipeline.ingestion.market_price.publish_yfinance
+```
+
+Freeze a **new** Gold manifest after enough consecutive sessions have accrued
+and rerun the gate audit. Do not rewrite retrieval or quality timestamps on
+old rows. The current sealed holdout must not be scored for model tuning.
 
 ## Candidate training and inference
 
@@ -73,6 +110,15 @@ only after `candidate → validated → paper → champion` approvals; pointer
 replacement and rollback are atomic. The current retrospective evaluation is
 rejected at the first transition even if an approval record claims otherwise.
 Only owner-controlled local bundles may be loaded because joblib uses pickle.
+When an explicit `--mlflow-uri` is supplied, candidate creation records
+lineage, fold/overall metrics and research-only tags through the MLflow REST
+tracking API, then links the returned run ID to the local candidate. A failed
+tracking request leaves the candidate unlinked; the `validated` transition
+requires a linked run. MLflow is a metrics tracker here; the local registry
+owns approval state and model bytes. The MLflow service was not running during
+this local validation. Isolated tests cover the request sequence and payload,
+but not a live service run. The API path and JSON contract follow the
+[official MLflow REST reference](https://mlflow.org/docs/latest/api_reference/rest-api.html).
 
 ```bash
 docker build -t stock-p3-ml:dev -f infrastructure/docker/ml-p3/Dockerfile .
@@ -121,7 +167,9 @@ the best development baseline in all five folds. An owner-approved
 corporate-action policy and numerical quality/performance thresholds are
 missing. No prospective confirmation window has accrued, the sealed holdout
 has not been opened, and no champion/rollback drill can be exercised on a
-genuinely eligible model. MLflow tracking, calibrated uncertainty and live
-drift/missingness/post-label monitoring remain unverified. Do not infer pilot
-readiness from code tests or synthetic approval fixtures. Signal publication
+genuinely eligible model. `research_diagnostics.py` can calculate feature
+missingness, population stability index and matched post-label error; live
+collection, owner-approved alert limits and response drills remain unverified.
+Live MLflow tracking and calibrated uncertainty remain unverified. Do not infer
+pilot readiness from code tests or synthetic approval fixtures. Signal publication
 remains gated by P4 risk/backtest work.

@@ -13,6 +13,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from stock_pipeline.ml.research_dataset import FEATURE_COLUMNS, FEATURE_CONTRACT_VERSION
+from stock_pipeline.ml.research_diagnostics import regression_calibration
 
 
 MODEL_NAMES = ("ridge", "random_forest")
@@ -204,6 +205,13 @@ def evaluate_development(
         }
         for name in MODEL_NAMES
     }
+    calibration = {
+        name: regression_calibration(
+            [value for symbol in symbols for value in actuals[symbol]],
+            [value for symbol in symbols for value in predictions[symbol][name]],
+        )
+        for name in (*BASELINE_NAMES, *MODEL_NAMES)
+    }
 
     return {
         "evaluation_type": "retrospective_development_only",
@@ -216,6 +224,7 @@ def evaluate_development(
         "symbols": symbols,
         "folds": fold_reports,
         "development_baseline_gate": baseline_gate,
+        "calibration_diagnostic": calibration,
         "metrics": {"overall": overall, "by_symbol": by_symbol,
                     "by_regime": by_regime},
     }

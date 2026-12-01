@@ -21,6 +21,7 @@ def _evaluation(*, point_in_time=False):
             else "retrospective_development_only"
         ),
         "availability_mode": "point_in_time" if point_in_time else "retrieval_time",
+        "point_in_time_audit": {"point_in_time_window_ready": point_in_time},
         "holdout_scored": False, "promotion_eligible": False,
         "code_sha": "a" * 40, "dataset_fingerprint_sha256": "b" * 64,
         "symbols": ["AAA"], "holdout_first_session": "2026-10-16",
@@ -80,6 +81,7 @@ def test_approved_state_path_and_one_step_pointer_rollback(tmp_path):
     versions = []
     for _ in range(2):
         version = _candidate(registry, point_in_time=True)
+        registry.attach_tracking(version, "c" * 32)
         registry.transition(version, "validated", _approval(
             point_in_time_data_verified=True,
             corporate_action_policy_approved=True,
@@ -133,6 +135,7 @@ def test_approved_research_prediction_has_gold_and_model_lineage(tmp_path, monke
         evaluation=_evaluation(point_in_time=True),
         feature_contract=load_feature_contract(), runtime_lock="scikit-learn==1.7.2\n",
     )
+    registry.attach_tracking(version, "c" * 32)
     registry.transition(version, "validated", _approval(
         point_in_time_data_verified=True, corporate_action_policy_approved=True,
         quality_thresholds_approved=True,

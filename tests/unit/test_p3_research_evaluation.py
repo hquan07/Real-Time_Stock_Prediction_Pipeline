@@ -49,6 +49,7 @@ def test_holdout_rows_cannot_change_development_features_or_scores():
     )
     assert report["holdout_scored"] is False
     assert report["promotion_eligible"] is False
+    assert report["calibration_diagnostic"]["ridge"]["uncertainty_calibrated"] is False
     assert set(report["development_baseline_gate"]) == {"ridge", "random_forest"}
     assert len(report["folds"]) == 3
     for fold in report["folds"]:

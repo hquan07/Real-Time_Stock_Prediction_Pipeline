@@ -12,6 +12,8 @@ from stock_pipeline.ml.research_dataset import (
     load_manifest,
 )
 from stock_pipeline.ml.research_evaluation import _model, evaluate_development
+from stock_pipeline.ml.point_in_time import audit_next_open_availability
+from stock_pipeline.ml.mlflow_tracking import MlflowTracker
 from stock_pipeline.ml.research_registry import ResearchRegistry
 
 
@@ -22,6 +24,8 @@ def main() -> int:
     parser.add_argument("--model", choices=("ridge", "random_forest"), required=True)
     parser.add_argument("--code-sha", required=True)
     parser.add_argument("--splits", type=int, default=5)
+    parser.add_argument("--mlflow-uri",
+                        help="Explicit MLflow tracking URI; omitted means local-only candidate")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_sha):
         parser.error("code-sha must be a 40-character commit SHA")
@@ -41,6 +45,9 @@ def main() -> int:
         "manifest_snapshot_at": report["snapshot_at"],
         "manifest_rows": report["rows"],
         "quality_run_ids": sorted(rows["quality_run_id"].unique().tolist()),
+        "point_in_time_audit": audit_next_open_availability(
+            rows, symbols=report["symbols"],
+        ),
     })
     models = {}
     for symbol, group in features.groupby("ticker"):
@@ -48,12 +55,20 @@ def main() -> int:
         model.fit(group[list(FEATURE_COLUMNS)], group["target_return"])
         models[symbol] = model
     lock = (Path(__file__).resolve().parents[1] / "requirements-ml-p3.lock").read_text()
-    version = ResearchRegistry(args.registry).create_candidate(
+    registry = ResearchRegistry(args.registry)
+    version = registry.create_candidate(
         model_type=args.model, models=models, evaluation=evaluation,
         feature_contract=load_feature_contract(), runtime_lock=lock,
     )
+    tracking_run_id = None
+    if args.mlflow_uri:
+        tracking_run_id = MlflowTracker(args.mlflow_uri).log_candidate(
+            version=version, model_type=args.model, evaluation=evaluation,
+        )
+        registry.attach_tracking(version, tracking_run_id)
     print(json.dumps({
         "version": version, "state": "candidate", "models": len(models),
+        "tracking_run_id": tracking_run_id,
         "holdout_scored": False, "promotion_eligible": False,
         "beats_best_baseline_all_folds": evaluation["development_baseline_gate"]
         [args.model]["beats_best_baseline_all_folds"],

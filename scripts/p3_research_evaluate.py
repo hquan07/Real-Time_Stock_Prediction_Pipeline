@@ -16,6 +16,7 @@ import sklearn
 
 from stock_pipeline.ml.research_dataset import build_research_features, load_manifest
 from stock_pipeline.ml.research_evaluation import evaluate_development
+from stock_pipeline.ml.point_in_time import audit_next_open_availability
 
 
 def write_report(path: Path, report: dict) -> None:
@@ -63,6 +64,9 @@ def main() -> int:
     report["interval"] = manifest_report["interval"]
     report["availability_mode"] = manifest_report["availability_mode"]
     report["quality_run_ids"] = sorted(frame["quality_run_id"].unique().tolist())
+    report["point_in_time_audit"] = audit_next_open_availability(
+        frame, symbols=manifest_report["symbols"],
+    )
     report["development_feature_rows"] = len(features)
     report["runtime"] = {
         "python": platform.python_version(), "numpy": numpy.__version__,
