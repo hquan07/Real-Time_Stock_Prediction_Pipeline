@@ -59,6 +59,18 @@ validated-topic → Gold, xử lý run thiếu bản ghi và tắt lịch tự c
 được ghi tại [P2 preflight](p2-preflight.md). Branch P2 chính cần base `main`
 sau khi preflight này được merge.
 
+**P2 bắt đầu 2026-11-29:** consumer mới của `market_price_validated` trên
+`upr/p2-streaming` đã được tách khỏi Spark legacy; migration, Gold-gated sink,
+checkpoint, DAG EOD XNYS, monitor và bằng chứng replay/restart/restore nằm
+trong [P2 streaming](p2-streaming.md). P2 đã đạt gate triển khai **local EOD
+research**: replay một phiên 10 mã ba lần không nhân bản sink, Airflow DAG
+test qua cả lịch nghỉ và phiên hợp lệ, PostgreSQL/checkpoint snapshot đã được
+kiểm tra. Kích hoạt scheduler trên phiên mới, kiểm chứng alert ngoài Compose
+và RPO/RTO pilot vẫn là gate vận hành trước pilot, không được suy ra từ test
+local.
+Branch P2 tạm tách từ preflight khi PR #5 còn mở, và sẽ đổi base sau khi
+preflight merge vào `main`.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
