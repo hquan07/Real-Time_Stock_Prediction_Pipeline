@@ -114,3 +114,50 @@ def labeled_performance(predictions: pd.DataFrame, labels: pd.DataFrame) -> dict
         "rmse": float(np.sqrt(np.mean((actual - forecast) ** 2))),
         "mae": float(np.mean(np.abs(actual - forecast))),
     }
+
+
+def monitor_new_gold(
+    reference: pd.DataFrame, observed: pd.DataFrame, *,
+    reference_cutoff_session: str, holdout_first_session: str,
+) -> dict:
+    """Describe new feature rows without opening either manifest's labels."""
+    from stock_pipeline.ml.feature_engineering.features import (
+        add_lag_features, add_return_features, add_rolling_features,
+    )
+
+    def feature_rows(frame: pd.DataFrame) -> pd.DataFrame:
+        # Keep missing feature values in observed rows: build_features() drops
+        # them and would incorrectly make missingness appear to be zero.
+        return add_lag_features(add_rolling_features(add_return_features(frame)))
+
+    cutoff = pd.Timestamp(reference_cutoff_session, tz="UTC")
+    holdout = pd.Timestamp(holdout_first_session, tz="UTC")
+    if holdout > cutoff or reference.empty or observed.empty:
+        raise ValueError("Invalid monitoring reference window")
+    if set(reference["ticker"]) != set(observed["ticker"]):
+        raise ValueError("Monitoring universe differs from reference")
+    if reference.duplicated(["ticker", "date"]).any() or observed.duplicated(
+        ["ticker", "date"]
+    ).any():
+        raise ValueError("Duplicate Gold session in monitoring input")
+    reference_features = feature_rows(
+        reference.loc[reference["date"] < holdout]
+    ).dropna(subset=list(FEATURE_COLUMNS))
+    observed_features = feature_rows(observed)
+    new = observed_features.loc[observed_features["date"] > cutoff]
+    if new.empty:
+        return {"status": "no_new_sessions", "new_feature_rows": 0,
+                "holdout_labels_scored": False}
+    if new.groupby("date")["ticker"].nunique().ne(
+        len(set(reference["ticker"]))
+    ).any():
+        raise ValueError("New monitoring sessions are incomplete across symbols")
+    health = feature_health(reference_features, new)
+    return {
+        "status": "descriptive_only",
+        "new_feature_rows": int(len(new)),
+        "first_new_session": new["date"].min().date().isoformat(),
+        "last_new_session": new["date"].max().date().isoformat(),
+        "feature_health": health,
+        "holdout_labels_scored": False,
+    }

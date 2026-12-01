@@ -1,6 +1,6 @@
 # P3 implementation — research candidates and promotion boundary
 
-Updated: 2026-11-30. Branch: `upr/p3-ml-validation`, stacked on
+Updated: 2026-12-02. Branch: `upr/p3-ml-validation`, stacked on
 `upr/p3-preflight` while PR #7 is open.
 
 ## Scope and data boundary
@@ -92,6 +92,14 @@ docker compose --env-file .env --profile p1 run --rm --no-deps \
 Freeze a **new** Gold manifest after enough consecutive sessions have accrued
 and rerun the gate audit. Do not rewrite retrieval or quality timestamps on
 old rows. The current sealed holdout must not be scored for model tuning.
+On 2026-12-02, the project PostgreSQL still held YFinance Gold only through
+2026-11-27. The active `market-price-spark`/monitor containers came from the
+separate P2 Compose branch; the P2 Spark job is absent in this P3 checkout,
+which is bind-mounted into that container. Spark therefore restarts with a
+missing-file error and the monitor reports stale EOD. A matching P2 deployment
+or another audited Gold materialization path is required before the publisher
+runbook can produce new P3 Gold evidence. Do not treat the running P2 orphan as
+a healthy P3 data path.
 
 ## Candidate training and inference
 
@@ -116,8 +124,10 @@ tracking API, then links the returned run ID to the local candidate. A failed
 tracking request leaves the candidate unlinked; the `validated` transition
 requires a linked run. MLflow is a metrics tracker here; the local registry
 owns approval state and model bytes. The MLflow service was not running during
-this local validation. Isolated tests cover the request sequence and payload,
-but not a live service run. The API path and JSON contract follow the
+this local validation. Candidate creation now reads the persisted run back and
+verifies its lineage before linking it; isolated tests cover the request
+sequence, payload and mismatch rejection, but not a live service run. The API
+path and JSON contract follow the
 [official MLflow REST reference](https://mlflow.org/docs/latest/api_reference/rest-api.html).
 
 ```bash
@@ -173,3 +183,27 @@ collection, owner-approved alert limits and response drills remain unverified.
 Live MLflow tracking and calibrated uncertainty remain unverified. Do not infer
 pilot readiness from code tests or synthetic approval fixtures. Signal publication
 remains gated by P4 risk/backtest work.
+
+## New-data monitoring and owner decisions
+
+`scripts/p3_monitor.py` compares feature distributions in the development
+part of a frozen reference manifest with sessions strictly after its cutoff in
+a later manifest. It creates a report once, records both fingerprints and
+never scores holdout labels. With no new Gold sessions it exits 2 and reports
+`no_new_sessions`. PSI and missingness are descriptive until owner-approved
+alert thresholds and live collection are available.
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/backups:/out:rw" stock-p3-ml:dev \
+  python scripts/p3_monitor.py \
+  --reference-manifest /out/p3-research-manifest-20261127.json \
+  --observed-manifest /out/<new-frozen-manifest>.json \
+  --report /out/<new-monitor-report>.json
+```
+
+The proposed corporate-action handling and numerical gates are in
+[P3 owner policy proposal](p3-owner-policy-proposal.md). They remain unapproved;
+the current Gold contract does not retain split/dividend observations. No
+champion can be justified until that evidence, prospective confirmation and a
+candidate outperforming the development baseline exist.

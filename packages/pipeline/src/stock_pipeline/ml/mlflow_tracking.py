@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+from math import isclose
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -59,6 +60,40 @@ class MlflowTracker:
         except Exception:
             raise MlflowTrackingError("MLflow experiment creation failed") from None
 
+    def verify_candidate_run(
+        self, *, run_id: str, version: str, model_type: str, evaluation: dict,
+    ) -> None:
+        """Read persisted lineage back before linking a local candidate."""
+        try:
+            run = self._request(f"runs/get?{urlencode({'run_id': run_id})}")["run"]
+            info, data = run["info"], run["data"]
+            params = {item["key"]: item["value"] for item in data["params"]}
+            tags = {item["key"]: item["value"] for item in data["tags"]}
+            metrics = {item["key"]: float(item["value"]) for item in data["metrics"]}
+            expected = {
+                "candidate_version": version,
+                "model_type": model_type,
+                "dataset_fingerprint_sha256": evaluation["dataset_fingerprint_sha256"],
+                "code_sha": evaluation["code_sha"],
+                "feature_contract_version": evaluation["feature_contract_version"],
+                "holdout_first_session": evaluation["holdout_first_session"],
+            }
+            if info["run_id"] != run_id or info["status"] != "FINISHED" or any(
+                params.get(key) != str(value) for key, value in expected.items()
+            ) or any(tags.get(key) != value for key, value in {
+                "research_only": "true", "holdout_scored": "false",
+                "promotion_eligible": "false",
+            }.items()) or any(
+                not isclose(
+                    metrics.get(f"{model_type}_{name}", float("nan")),
+                    float(evaluation["metrics"]["overall"][model_type][name]),
+                    rel_tol=1e-10, abs_tol=1e-12,
+                ) for name in ("rmse", "mae")
+            ):
+                raise ValueError("Persisted MLflow lineage mismatch")
+        except Exception:
+            raise MlflowTrackingError("MLflow run verification failed") from None
+
     def log_candidate(self, *, version: str, model_type: str, evaluation: dict) -> str:
         experiment = self.experiment_id("P3_price_only_research")
         run_id = None
@@ -104,6 +139,10 @@ class MlflowTracker:
             self._request("runs/update", {
                 "run_id": run_id, "status": "FINISHED", "end_time": _millis(),
             })
+            self.verify_candidate_run(
+                run_id=run_id, version=version, model_type=model_type,
+                evaluation=evaluation,
+            )
             return run_id
         except Exception:
             if run_id is not None:

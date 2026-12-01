@@ -125,6 +125,7 @@ jobs:
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_create_candidates.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_registry.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_gate_audit.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_monitor.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python -m stock_pipeline.cli.inference --help
 
   frontend:

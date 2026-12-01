@@ -29,7 +29,20 @@ def test_tracker_logs_lineage_metrics_and_research_tags(monkeypatch):
             return {"experiment": {"experiment_id": "7"}}
         if endpoint == "runs/create":
             return {"run": {"info": {"run_id": "c" * 32}}}
+        if endpoint.startswith("runs/get?"):
+            return {"run": {
+                "info": {"run_id": "c" * 32, "status": "FINISHED"},
+                "data": {
+                    "params": nonlocal_batch[0]["params"],
+                    "tags": nonlocal_batch[0]["tags"],
+                    "metrics": nonlocal_batch[0]["metrics"],
+                },
+            }}
+        if endpoint == "runs/log-batch":
+            nonlocal_batch[0] = payload
         return {}
+
+    nonlocal_batch = [None]
 
     monkeypatch.setattr(tracker, "_request", fake_request)
     run_id = tracker.log_candidate(
@@ -44,8 +57,9 @@ def test_tracker_logs_lineage_metrics_and_research_tags(monkeypatch):
     assert {entry["key"]: entry["value"] for entry in batch["tags"]}[
         "holdout_scored"
     ] == "false"
-    assert calls[-1][0] == "runs/update"
-    assert calls[-1][1]["status"] == "FINISHED"
+    assert calls[-2][0] == "runs/update"
+    assert calls[-2][1]["status"] == "FINISHED"
+    assert calls[-1][0].startswith("runs/get?")
 
 
 def test_tracker_marks_partial_run_failed(monkeypatch):
@@ -69,3 +83,22 @@ def test_tracker_marks_partial_run_failed(monkeypatch):
         )
     assert calls[-1][0] == "runs/update"
     assert calls[-1][1]["status"] == "FAILED"
+
+
+def test_tracker_rejects_persisted_run_with_different_lineage(monkeypatch):
+    tracker = MlflowTracker("http://mlflow:5000")
+
+    def fake_request(endpoint, payload=None):
+        if endpoint.startswith("runs/get?"):
+            return {"run": {
+                "info": {"run_id": "e" * 32, "status": "FINISHED"},
+                "data": {"params": [], "tags": [], "metrics": []},
+            }}
+        raise AssertionError("Only persisted run lookup is expected")
+
+    monkeypatch.setattr(tracker, "_request", fake_request)
+    with pytest.raises(MlflowTrackingError, match="verification failed"):
+        tracker.verify_candidate_run(
+            run_id="e" * 32, version="p3_ridge_fixture",
+            model_type="ridge", evaluation=_evaluation(),
+        )
