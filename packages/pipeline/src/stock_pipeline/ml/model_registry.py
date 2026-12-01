@@ -18,6 +18,10 @@ class ModelRegistry:
         Save model, scaler, and metadata to a new versioned directory.
         Returns the version string.
         """
+        if os.getenv("ALLOW_LEGACY_MODEL_REGISTRY_WRITE") != "1":
+            raise RuntimeError(
+                "Legacy registry auto-activation is disabled; use P3 ResearchRegistry"
+            )
         os.makedirs(REGISTRY_DIR, exist_ok=True)
         version = f"{model_type}_v{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         version_dir = ModelRegistry._get_version_dir(version)

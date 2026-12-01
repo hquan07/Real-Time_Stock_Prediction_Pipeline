@@ -66,6 +66,43 @@ P3 chủ đích tiêu thụ sink P2. Backfill YFinance lịch sử đã qua qual
 đóng băng 252 phiên/10 mã cho nghiên cứu hồi cứu; dữ liệu này không chứng minh
 historical point-in-time availability hoặc đủ điều kiện promote model.
 
+**P3 bắt đầu 2026-11-30:** branch `upr/p3-ml-validation` stack trên
+`upr/p3-preflight`. Slice đầu tiên thêm feature contract, kiểm tra fingerprint
+snapshot, feature theo từng mã, parity as-of/offline, walk-forward cùng ranh
+giới ngày và purge target chạm validation; report so với ba baseline chỉ dùng
+tập phát triển. Kết quả và các gate chưa đạt ghi tại
+[P3 implementation](p3-implementation.md). Holdout chưa được chấm điểm;
+training/inference runtime cũ chưa chuyển sang contract mới và chưa có model
+được promote.
+
+**P3 tiếp tục 2026-11-30:** training legacy đã fail closed; inference P3 đọc
+passed Gold theo availability cutoff và chỉ chạy research no-save khi có
+champion được phê duyệt. Candidate registry mới lưu checksum, feature
+contract, model card, environment lock và approval history, không tự sửa
+pointer champion. Runtime ML có base digest/dependency lock; DAG training và
+signal không còn lịch tự động. Bằng chứng và các gate thực nghiệm chưa đạt
+được cập nhật tại [P3 implementation](p3-implementation.md). P3 chưa đủ điều
+kiện kết thúc vì model không vượt baseline và chưa có dữ liệu point-in-time,
+prospective confirmation hay threshold/policy do owner phê duyệt.
+
+**P3 gate audit 2026-11-30:** kiểm tra thời điểm quality-approved so với
+09:30 New York phiên kế tiếp cho thấy cả 10 mã đều có 0/251 phiên phù hợp
+trong manifest backfill; 2 model cùng đạt 0/5 fold vượt baseline. Đã thêm
+read-only gate audit, chẩn đoán calibration và hàm đo missingness/PSI/hiệu
+năng khi có nhãn. Kết quả vẫn là no-go; chỉ dữ liệu thu thập đúng thời điểm
+ở các phiên mới và một candidate vượt baseline mới có thể mở lại gate.
+
+**P3 follow-up 2026-12-02:** thêm kiểm tra đọc lại lineage MLflow trước khi
+gắn run ID vào candidate, CLI so sánh feature health giữa hai manifest đã
+đóng băng và [chính sách owner](p3-owner-policy.md). Owner đã phê duyệt core
+policy/ngưỡng. P2 Spark image đã được đóng gói mã job và triển khai lại; replay
+30/11 có quality pass, 10 Gold và 10 stream bars nhưng đến sau next open nên
+không là bằng chứng point-in-time. P3 đã có snapshot split/dividend tạo một lần,
+audit lineage/thời điểm và lọc train/evaluation theo các phiên sạch; gate
+`paper`/`champion` khóa khi ngưỡng prospective, alert và holdout còn chờ duyệt.
+Vẫn cần dữ liệu mới đủ 30 phiên liên tiếp, candidate vượt baseline và xác nhận
+prospective. P3 tiếp tục no-go.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.

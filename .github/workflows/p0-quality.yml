@@ -47,6 +47,7 @@ jobs:
           pip-audit -r requirements-base.txt
           pip-audit -r services/api/requirements.txt
           pip-audit -r requirements-market-price.txt
+          pip-audit -r requirements-ml-p3.lock
 
   migrations:
     runs-on: ubuntu-latest
@@ -113,6 +114,20 @@ jobs:
           tests/unit/test_batch_etl.py tests/unit/test_transformations.py
           tests/integration/test_spark_local_job.py
 
+  ml-p3-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build locked P3 runtime
+        run: docker build --tag stock-p3-ml:${{ github.sha }} --file infrastructure/docker/ml-p3/Dockerfile .
+      - name: Smoke candidate and inference entrypoints
+        run: |
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_create_candidates.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_registry.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_gate_audit.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_monitor.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python -m stock_pipeline.cli.inference --help
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -138,6 +153,12 @@ jobs:
           docker build --tag stock-api:${{ github.sha }} --file infrastructure/docker/app/Dockerfile .
           docker build --tag stock-web:${{ github.sha }} --file infrastructure/docker/frontend/Dockerfile .
           docker build --tag stock-market-price:${{ github.sha }} --file infrastructure/docker/market-price/Dockerfile .
+      - name: Smoke P3 action capture entrypoint
+        run: >-
+          docker run --rm --volume "$PWD:/workspace:ro"
+          --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
+          stock-market-price:${{ github.sha }}
+          python scripts/p3_capture_actions.py --help
       - name: Verify API image excludes build tooling
         run: >-
           docker run --rm stock-api:${{ github.sha }} python -c
