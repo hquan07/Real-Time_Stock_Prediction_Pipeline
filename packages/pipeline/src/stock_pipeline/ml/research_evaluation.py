@@ -1,4 +1,4 @@
-"""Date-aligned, holdout-sealed retrospective walk-forward evaluation."""
+"""Date-aligned, holdout-sealed walk-forward evaluation."""
 
 from __future__ import annotations
 
@@ -52,8 +52,13 @@ def _model(name: str):
 def evaluate_development(
     features: pd.DataFrame, *, dataset_fingerprint: str, code_sha: str,
     holdout_first_session: str, n_splits: int = 5,
+    evaluation_type: str = "retrospective_development_only",
 ) -> dict:
     """Fit within each symbol/fold; never select or score holdout rows."""
+    if evaluation_type not in {
+        "retrospective_development_only", "verified_point_in_time_development",
+    }:
+        raise ValueError("Unknown development evaluation type")
     holdout = pd.Timestamp(holdout_first_session, tz="UTC")
     if features.empty or (features["date"] >= holdout).any() or (
         features["target_session"] >= holdout
@@ -214,7 +219,7 @@ def evaluate_development(
     }
 
     return {
-        "evaluation_type": "retrospective_development_only",
+        "evaluation_type": evaluation_type,
         "feature_contract_version": FEATURE_CONTRACT_VERSION,
         "dataset_fingerprint_sha256": dataset_fingerprint,
         "code_sha": code_sha,

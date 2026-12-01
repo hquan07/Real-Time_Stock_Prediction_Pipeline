@@ -9,8 +9,9 @@ The first P3 slice consumes only the frozen YFinance daily Gold manifest from
 [P3 preflight](p3-preflight.md). It checks the snapshot fingerprint, passed
 quality/availability metadata, universe, row count and duplicate sessions.
 The source is retrospectively retrieved, so the report is **research only**.
-Historical point-in-time availability and a corporate-action policy remain
-unproved. The last 30 sessions start on 2026-10-16 and are sealed before
+Historical point-in-time availability and corporate-action observations remain
+unproved. The core owner policy was approved on 2026-12-02, after this
+historical snapshot. The last 30 sessions start on 2026-10-16 and are sealed before
 feature or target generation. Research candidate models may be stored locally;
 none is activated and no signal is published.
 
@@ -73,8 +74,10 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 Exit 2 is expected until an eligible window exists. On the 2026-11-27 frozen
 snapshot, each of the ten symbols has **0/251** comparable sessions approved
-before the next open and a contiguous eligible suffix of zero. The two no-go
-codes are `NO_POINT_IN_TIME_WINDOW` and
+before the next open and a contiguous eligible suffix of zero. The action
+audit also has no timely observation files. The no-go codes include
+`NO_POINT_IN_TIME_WINDOW`, `NO_VERIFIED_CORPORATE_ACTION_WINDOW`,
+`NO_VERIFIED_DEVELOPMENT_EVALUATION` and
 `NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS`. Backfilling again cannot change the
 historical availability of those bars.
 
@@ -92,14 +95,42 @@ docker compose --env-file .env --profile p1 run --rm --no-deps \
 Freeze a **new** Gold manifest after enough consecutive sessions have accrued
 and rerun the gate audit. Do not rewrite retrieval or quality timestamps on
 old rows. The current sealed holdout must not be scored for model tuning.
-On 2026-12-02, the project PostgreSQL still held YFinance Gold only through
-2026-11-27. The active `market-price-spark`/monitor containers came from the
-separate P2 Compose branch; the P2 Spark job is absent in this P3 checkout,
-which is bind-mounted into that container. Spark therefore restarts with a
-missing-file error and the monitor reports stale EOD. A matching P2 deployment
-or another audited Gold materialization path is required before the publisher
-runbook can produce new P3 Gold evidence. Do not treat the running P2 orphan as
-a healthy P3 data path.
+For each new session, after Gold quality passes and before the next XNYS open,
+freeze a separate, create-only YFinance split/dividend observation tied to
+the exact Gold event IDs and quality run IDs:
+
+```bash
+docker compose --env-file .env --profile p1 run --rm --no-deps \
+  --user "$(id -u):$(id -g)" \
+  --volume "$PWD:/workspace:ro" --volume "$PWD/backups:/out:rw" \
+  --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src \
+  --entrypoint python market-price-worker \
+  scripts/p3_capture_actions.py --session YYYY-MM-DD \
+  --output-dir /out/p3-actions
+```
+
+Pass `--actions-dir /out/p3-actions` to the gate audit, development evaluator
+and candidate creator when using the new manifest. Add `--verified-only` to
+the evaluator and candidate creator when there are at least 30 complete
+attested development sessions before the sealed holdout. This mode keeps only
+rows whose feature Gold was available before the next open and whose action
+window is observed and clean. It drops incomplete cross-symbol dates before
+the five shared walk-forward folds; the report records the excluded row count.
+The registry rejects the retrospective mode even if approval flags are set.
+The audit requires matched action observations for each symbol/session,
+recorded after quality-approved Gold and before the following
+open and present by manifest freeze time. It excludes the prior label and
+the action date plus ten following feature sessions. An action-free eligible
+suffix needs two later sessions to verify the next target's action observation.
+Historical action downloads remain research evidence, not point-in-time proof.
+On 2026-12-01 UTC, the targeted replay of 2026-11-30 completed with a passed
+quality run and ten Gold rows. It was published after the next open and cannot
+count as point-in-time evidence. The P2 Spark image now packages the Gold job;
+the project Spark and monitor containers were healthy after its deployment.
+Future sessions still need a timely publisher plus action capture before each
+next open. These operations are currently manual; no 30-session new window
+exists yet. Five folds also need enough earlier verified training rows;
+30 eligible sessions are a minimum gate, not a guarantee that each fold fits.
 
 ## Candidate training and inference
 
@@ -123,10 +154,11 @@ lineage, fold/overall metrics and research-only tags through the MLflow REST
 tracking API, then links the returned run ID to the local candidate. A failed
 tracking request leaves the candidate unlinked; the `validated` transition
 requires a linked run. MLflow is a metrics tracker here; the local registry
-owns approval state and model bytes. The MLflow service was not running during
-this local validation. Candidate creation now reads the persisted run back and
-verifies its lineage before linking it; isolated tests cover the request
-sequence, payload and mismatch rejection, but not a live service run. The API
+owns approval state and model bytes. Candidate creation reads the persisted
+run back and verifies lineage and overall RMSE/MAE before linking it. A
+disposable MLflow 2.10.2 server with its own SQLite database passed the
+create/log/read-back path on 2026-12-02; the project MLflow service and a real
+candidate tracking run remain unverified. The API
 path and JSON contract follow the
 [official MLflow REST reference](https://mlflow.org/docs/latest/api_reference/rest-api.html).
 
@@ -146,6 +178,10 @@ candidate. A future transition requires a separate approval JSON file with
 approver, decision ID and gate evidence; the CLI and registry reject the
 current retrospective candidates. Promotion records are operator-supplied,
 so production identity verification and external review remain necessary.
+The `paper` transition is closed while the prospective RMSE limit is pending;
+`champion` additionally requires approved monitoring alert limits and holdout
+release. Synthetic transition tests inject an approved future policy; they
+are not release evidence.
 
 P3 research inference requires an explicitly approved champion, a completed
 as-of session and availability cutoff. It reads only passed YFinance daily
@@ -173,14 +209,14 @@ holdout remains unopened and no model is promotion eligible.
 The code path for research candidate creation, governance and fail-closed
 inference is implemented. **P3's release gate is still closed.** The current
 snapshot is a historical retrieval, not point-in-time data; both models miss
-the best development baseline in all five folds. An owner-approved
-corporate-action policy and numerical quality/performance thresholds are
-missing. No prospective confirmation window has accrued, the sealed holdout
+the best development baseline in all five folds. The approved corporate-action
+and core quality/performance policy has no matching action observations or
+prospective Gold window yet. No prospective confirmation window has accrued, the sealed holdout
 has not been opened, and no champion/rollback drill can be exercised on a
 genuinely eligible model. `research_diagnostics.py` can calculate feature
 missingness, population stability index and matched post-label error; live
 collection, owner-approved alert limits and response drills remain unverified.
-Live MLflow tracking and calibrated uncertainty remain unverified. Do not infer
+Project MLflow tracking and calibrated uncertainty remain unverified. Do not infer
 pilot readiness from code tests or synthetic approval fixtures. Signal publication
 remains gated by P4 risk/backtest work.
 
@@ -202,8 +238,9 @@ docker run --rm --user "$(id -u):$(id -g)" \
   --report /out/<new-monitor-report>.json
 ```
 
-The proposed corporate-action handling and numerical gates are in
-[P3 owner policy proposal](p3-owner-policy-proposal.md). They remain unapproved;
+The approved core corporate-action handling and numerical gates are in
+[P3 owner policy](p3-owner-policy.md). Its core research gates were approved
+on 2026-12-02; prospective RMSE and monitoring alert limits remain unapproved;
 the current Gold contract does not retain split/dividend observations. No
 champion can be justified until that evidence, prospective confirmation and a
 candidate outperforming the development baseline exist.

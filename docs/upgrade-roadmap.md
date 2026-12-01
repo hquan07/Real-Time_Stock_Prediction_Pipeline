@@ -94,11 +94,14 @@ năng khi có nhãn. Kết quả vẫn là no-go; chỉ dữ liệu thu thập �
 
 **P3 follow-up 2026-12-02:** thêm kiểm tra đọc lại lineage MLflow trước khi
 gắn run ID vào candidate, CLI so sánh feature health giữa hai manifest đã
-đóng băng và [đề xuất chính sách owner](p3-owner-policy-proposal.md). PostgreSQL
-vẫn chưa có Gold sau 27/11; P2 Spark container đang chạy từ cấu hình nhánh
-khác nhưng bind-mount mã của nhánh P3 nên restart vì thiếu file job. Cần triển
-khai sink Gold từ checkout P2 phù hợp trước khi tích lũy được dữ liệu mới.
-Chưa phê duyệt policy/ngưỡng và chưa có model qua baseline; P3 tiếp tục no-go.
+đóng băng và [chính sách owner](p3-owner-policy.md). Owner đã phê duyệt core
+policy/ngưỡng. P2 Spark image đã được đóng gói mã job và triển khai lại; replay
+30/11 có quality pass, 10 Gold và 10 stream bars nhưng đến sau next open nên
+không là bằng chứng point-in-time. P3 đã có snapshot split/dividend tạo một lần,
+audit lineage/thời điểm và lọc train/evaluation theo các phiên sạch; gate
+`paper`/`champion` khóa khi ngưỡng prospective, alert và holdout còn chờ duyệt.
+Vẫn cần dữ liệu mới đủ 30 phiên liên tiếp, candidate vượt baseline và xác nhận
+prospective. P3 tiếp tục no-go.
 
 ### Quy ước branch theo pha
 

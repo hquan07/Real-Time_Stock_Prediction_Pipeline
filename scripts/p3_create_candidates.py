@@ -13,6 +13,8 @@ from stock_pipeline.ml.research_dataset import (
 )
 from stock_pipeline.ml.research_evaluation import _model, evaluate_development
 from stock_pipeline.ml.point_in_time import audit_next_open_availability
+from stock_pipeline.ml.corporate_actions import audit_action_snapshots
+from stock_pipeline.ml.verified_dataset import select_verified_development
 from stock_pipeline.ml.mlflow_tracking import MlflowTracker
 from stock_pipeline.ml.research_registry import ResearchRegistry
 
@@ -26,6 +28,9 @@ def main() -> int:
     parser.add_argument("--splits", type=int, default=5)
     parser.add_argument("--mlflow-uri",
                         help="Explicit MLflow tracking URI; omitted means local-only candidate")
+    parser.add_argument("--actions-dir", type=Path)
+    parser.add_argument("--verified-only", action="store_true",
+                        help="Fit and score only timely Gold and action-clean development rows")
     args = parser.parse_args()
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_sha):
         parser.error("code-sha must be a 40-character commit SHA")
@@ -33,21 +38,39 @@ def main() -> int:
     features = build_research_features(
         rows, holdout_first_session=report["holdout_first_session"],
     )
+    pit_audit = audit_next_open_availability(rows, symbols=report["symbols"])
+    action_audit = audit_action_snapshots(
+        rows, directory=args.actions_dir, symbols=report["symbols"],
+        snapshot_at=report["snapshot_at"],
+    )
+    filter_report = {"action_filter_applied": False,
+                     "verified_development_sessions": 0,
+                     "longest_contiguous_verified_development_sessions": 0,
+                     "excluded_development_rows": 0}
+    if args.verified_only:
+        features, filter_report = select_verified_development(
+            features, point_in_time_audit=pit_audit,
+            corporate_action_audit=action_audit, symbols=report["symbols"],
+        )
     evaluation = evaluate_development(
         features, dataset_fingerprint=report["fingerprint_sha256"],
         code_sha=args.code_sha,
         holdout_first_session=report["holdout_first_session"],
         n_splits=args.splits,
+        evaluation_type=("verified_point_in_time_development" if args.verified_only
+                         else "retrospective_development_only"),
     )
     evaluation.update({
         "source": report["source"], "interval": report["interval"],
-        "availability_mode": report["availability_mode"],
+        "availability_mode": (
+            "point_in_time" if args.verified_only else report["availability_mode"]
+        ),
         "manifest_snapshot_at": report["snapshot_at"],
         "manifest_rows": report["rows"],
         "quality_run_ids": sorted(rows["quality_run_id"].unique().tolist()),
-        "point_in_time_audit": audit_next_open_availability(
-            rows, symbols=report["symbols"],
-        ),
+        "point_in_time_audit": pit_audit,
+        "corporate_action_audit": action_audit,
+        **filter_report,
     })
     models = {}
     for symbol, group in features.groupby("ticker"):

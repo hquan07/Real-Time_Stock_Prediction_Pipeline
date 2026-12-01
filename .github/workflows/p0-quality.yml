@@ -153,6 +153,12 @@ jobs:
           docker build --tag stock-api:${{ github.sha }} --file infrastructure/docker/app/Dockerfile .
           docker build --tag stock-web:${{ github.sha }} --file infrastructure/docker/frontend/Dockerfile .
           docker build --tag stock-market-price:${{ github.sha }} --file infrastructure/docker/market-price/Dockerfile .
+      - name: Smoke P3 action capture entrypoint
+        run: >-
+          docker run --rm --volume "$PWD:/workspace:ro"
+          --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
+          stock-market-price:${{ github.sha }}
+          python scripts/p3_capture_actions.py --help
       - name: Verify API image excludes build tooling
         run: >-
           docker run --rm stock-api:${{ github.sha }} python -c

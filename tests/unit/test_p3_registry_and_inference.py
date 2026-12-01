@@ -12,21 +12,39 @@ from sklearn.preprocessing import StandardScaler
 from stock_pipeline.cli.inference import run_inference
 from stock_pipeline.ml.research_dataset import FEATURE_COLUMNS, load_feature_contract
 from stock_pipeline.ml.research_registry import ResearchRegistry
+from stock_pipeline.ml.corporate_actions import load_owner_policy
 
 
 def _evaluation(*, point_in_time=False):
     return {
         "evaluation_type": (
-            "prospective_confirmation" if point_in_time
+            "verified_point_in_time_development" if point_in_time
             else "retrospective_development_only"
         ),
         "availability_mode": "point_in_time" if point_in_time else "retrieval_time",
-        "point_in_time_audit": {"point_in_time_window_ready": point_in_time},
+        "action_filter_applied": point_in_time,
+        "verified_development_sessions": 30 if point_in_time else 0,
+        "longest_contiguous_verified_development_sessions": 30 if point_in_time else 0,
+        "point_in_time_audit": {
+            "point_in_time_window_ready": point_in_time,
+            "required_contiguous_sessions": 30,
+            "per_symbol": {"AAA": {"latest_contiguous_eligible_sessions": (
+                30 if point_in_time else 0
+            )}},
+        },
+        "corporate_action_audit": {
+            "action_window_ready": point_in_time,
+            "decision_id": "P3-OWNER-2026-12-02-01",
+            "required_contiguous_sessions": 30,
+            "per_symbol": {"AAA": {"latest_contiguous_action_clean_sessions": (
+                30 if point_in_time else 0
+            )}},
+        },
         "holdout_scored": False, "promotion_eligible": False,
         "code_sha": "a" * 40, "dataset_fingerprint_sha256": "b" * 64,
         "symbols": ["AAA"], "holdout_first_session": "2026-10-16",
         "folds": [{"validation_first_session": "2026-02-01",
-                   "validation_last_session": "2026-03-01"}],
+                   "validation_last_session": "2026-03-01"} for _ in range(5)],
         "metrics": {"overall": {"ridge": {"rmse": 0.01, "mae": 0.008}}},
         "development_baseline_gate": {
             "ridge": {"beats_best_baseline_all_folds": point_in_time,
@@ -76,7 +94,30 @@ def test_retrospective_candidate_is_immutable_and_cannot_activate(tmp_path):
         registry.inspect(version)
 
 
-def test_approved_state_path_and_one_step_pointer_rollback(tmp_path):
+def _future_release_policy(monkeypatch):
+    policy = load_owner_policy()
+    policy["prospective"]["numeric_rmse_limit_approved"] = True
+    policy["monitoring_alert_limits_approved"] = True
+    policy["holdout_release_approved"] = True
+    monkeypatch.setattr("stock_pipeline.ml.research_registry.load_owner_policy", lambda: policy)
+
+
+def test_pending_owner_limits_block_paper_and_champion(tmp_path, monkeypatch):
+    registry = ResearchRegistry(tmp_path / "registry")
+    version = _candidate(registry, point_in_time=True)
+    registry.attach_tracking(version, "c" * 32)
+    registry.transition(version, "validated", _approval(
+        point_in_time_data_verified=True, corporate_action_policy_approved=True,
+        quality_thresholds_approved=True,
+    ))
+    with pytest.raises(ValueError, match="Prospective"):
+        registry.transition(version, "paper", _approval(prospective_confirmation_passed=True))
+    assert registry.inspect(version)[1]["state"] == "validated"
+    assert registry.champion_version(optional=True) is None
+
+
+def test_approved_state_path_and_one_step_pointer_rollback(tmp_path, monkeypatch):
+    _future_release_policy(monkeypatch)
     registry = ResearchRegistry(tmp_path / "registry")
     versions = []
     for _ in range(2):
@@ -124,6 +165,7 @@ def test_inference_requires_champion_and_p4_publication_gate(tmp_path, monkeypat
 
 
 def test_approved_research_prediction_has_gold_and_model_lineage(tmp_path, monkeypatch):
+    _future_release_policy(monkeypatch)
     registry = ResearchRegistry(tmp_path / "registry")
     model = make_pipeline(StandardScaler(), Ridge()).fit(
         pd.DataFrame(np.ones((3, 7)) + np.arange(3)[:, None],

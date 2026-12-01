@@ -49,6 +49,9 @@ def audit_next_open_availability(
             "available_before_next_open": int(sum(eligible)),
             "late_sessions": int(len(group) - sum(eligible)),
             "latest_contiguous_eligible_sessions": suffix,
+            "eligible_feature_sessions": group.loc[group["eligible"], "date"].dt.strftime(
+                "%Y-%m-%d"
+            ).tolist(),
         }
     return {
         "policy": "eod-quality-approved-before-next-xnys-open-v1",

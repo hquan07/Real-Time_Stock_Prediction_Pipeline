@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+from stock_pipeline.ml.corporate_actions import audit_action_snapshots, load_owner_policy
 from stock_pipeline.ml.point_in_time import audit_next_open_availability
 from stock_pipeline.ml.research_dataset import load_manifest
 
@@ -15,8 +16,13 @@ def main() -> int:
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--evaluation", type=Path,
                         help="Optional development report for baseline-gate audit")
+    parser.add_argument("--actions-dir", type=Path,
+                        help="Immutable per-session corporate-action snapshots")
     parser.add_argument("--required-sessions", type=int, default=30)
     args = parser.parse_args()
+    policy = load_owner_policy()
+    if args.required_sessions < policy["quality"]["minimum_contiguous_point_in_time_sessions"]:
+        parser.error("required-sessions cannot weaken the approved owner policy")
     report, frame = load_manifest(args.manifest)
     audit = audit_next_open_availability(
         frame, symbols=report["symbols"],
@@ -25,6 +31,13 @@ def main() -> int:
     blockers = []
     if not audit["point_in_time_window_ready"]:
         blockers.append("NO_POINT_IN_TIME_WINDOW")
+    action_audit = audit_action_snapshots(
+        frame, directory=args.actions_dir, symbols=report["symbols"],
+        required_sessions=args.required_sessions, snapshot_at=report["snapshot_at"],
+    )
+    audit["corporate_action_audit"] = action_audit
+    if not action_audit["action_window_ready"]:
+        blockers.append("NO_VERIFIED_CORPORATE_ACTION_WINDOW")
     if args.evaluation:
         evaluation = json.loads(args.evaluation.read_text(encoding="utf-8"))
         if evaluation["dataset_fingerprint_sha256"] != report["fingerprint_sha256"]:
@@ -33,8 +46,19 @@ def main() -> int:
             raise ValueError("Gate audit refuses an opened holdout")
         baseline = evaluation["development_baseline_gate"]
         audit["development_baseline_gate"] = baseline
-        if not any(item["beats_best_baseline_all_folds"] for item in baseline.values()):
+        if evaluation.get("evaluation_type") != "verified_point_in_time_development" or (
+            evaluation.get("action_filter_applied") is not True
+        ) or evaluation.get(
+            "longest_contiguous_verified_development_sessions", 0
+        ) < policy["quality"][
+            "minimum_contiguous_point_in_time_sessions"
+        ]:
+            blockers.append("NO_VERIFIED_DEVELOPMENT_EVALUATION")
+        if len(evaluation.get("folds", [])) != policy["development"]["required_purged_folds"] or not any(
+            item["beats_best_baseline_all_folds"] for item in baseline.values()
+        ):
             blockers.append("NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS")
+    audit["owner_policy_decision_id"] = policy["decision_id"]
     audit["blockers"] = blockers
     print(json.dumps(audit, sort_keys=True, indent=2))
     return 0 if not blockers else 2

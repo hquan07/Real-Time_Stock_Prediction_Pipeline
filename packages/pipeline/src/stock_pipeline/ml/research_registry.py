@@ -18,6 +18,7 @@ import pandas
 import sklearn
 
 from stock_pipeline.ml.research_dataset import FEATURE_COLUMNS, FEATURE_CONTRACT_VERSION
+from stock_pipeline.ml.corporate_actions import load_owner_policy
 
 
 STATES = ("candidate", "validated", "paper", "champion", "archived")
@@ -51,6 +52,16 @@ def _replace_json(path: Path, payload: dict) -> None:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def _window_verified(audit: dict, *, ready_key: str, suffix_key: str,
+                     symbols: list[str], minimum: int) -> bool:
+    per_symbol = audit.get("per_symbol", {})
+    return audit.get(ready_key) is True and audit.get(
+        "required_contiguous_sessions", 0
+    ) >= minimum and set(per_symbol) == set(symbols) and all(
+        item.get(suffix_key, 0) >= minimum for item in per_symbol.values()
+    )
 
 
 class ResearchRegistry:
@@ -95,9 +106,10 @@ class ResearchRegistry:
                 model_files[symbol] = {"file": filename, "sha256": _digest(path)}
             _write_json(stage / "evaluation.json", evaluation)
             _write_json(stage / "feature_contract.json", feature_contract)
+            verified = evaluation.get("evaluation_type") == "verified_point_in_time_development"
             _write_json(stage / "model_card.json", {
                 "model_type": model_type,
-                "intended_use": "retrospective research comparison only",
+                "intended_use": "EOD research candidate; no signal publication",
                 "universe": sorted(models),
                 "development_validation_first_session": evaluation["folds"][0]["validation_first_session"],
                 "development_validation_last_session": evaluation["folds"][-1]["validation_last_session"],
@@ -109,11 +121,17 @@ class ResearchRegistry:
                 "point_in_time_window_ready": evaluation.get(
                     "point_in_time_audit", {}
                 ).get("point_in_time_window_ready", False),
+                "corporate_action_window_ready": evaluation.get(
+                    "corporate_action_audit", {}
+                ).get("action_window_ready", False),
                 "baseline_gate": evaluation["development_baseline_gate"][model_type],
                 "monitoring_thresholds": None,
-                "limitations": ["historical point-in-time availability unproved",
-                                "corporate-action policy pending", "holdout sealed",
-                                "not approved for investment decisions"],
+                "limitations": (
+                    ([] if verified else ["historical point-in-time availability unproved",
+                                           "corporate-action observations unproved"])
+                    + ["prospective confirmation pending", "holdout sealed",
+                       "not approved for investment decisions"]
+                ),
             })
             (stage / "requirements-ml-p3.lock").write_text(runtime_lock)
             checksums = {
@@ -191,23 +209,48 @@ class ResearchRegistry:
             raise ValueError("Approval needs an approver and decision ID")
         evidence = approval.get("evidence", {})
         if target == "validated":
+            policy = load_owner_policy()
             gate = evaluation["development_baseline_gate"][metadata["model_type"]]
+            minimum = policy["quality"]["minimum_contiguous_point_in_time_sessions"]
             if not status.get("tracking_run_id") or evaluation.get(
                 "evaluation_type"
-            ) == "retrospective_development_only" or (
+            ) != "verified_point_in_time_development" or not evaluation.get(
+                "action_filter_applied"
+            ) or evaluation.get(
+                "longest_contiguous_verified_development_sessions", 0
+            ) < minimum or (
                 evaluation.get("availability_mode") != "point_in_time"
-            ) or evaluation.get("point_in_time_audit", {}).get(
-                "point_in_time_window_ready"
-            ) is not True or not gate["beats_best_baseline_all_folds"] or not all(
+            ) or not _window_verified(
+                evaluation.get("point_in_time_audit", {}),
+                ready_key="point_in_time_window_ready",
+                suffix_key="latest_contiguous_eligible_sessions",
+                symbols=metadata["symbols"], minimum=minimum,
+            ) or not _window_verified(
+                evaluation.get("corporate_action_audit", {}),
+                ready_key="action_window_ready",
+                suffix_key="latest_contiguous_action_clean_sessions",
+                symbols=metadata["symbols"], minimum=minimum,
+            ) or evaluation.get("corporate_action_audit", {}).get(
+                "decision_id"
+            ) != policy["decision_id"] or len(evaluation.get("folds", [])) != policy[
+                "development"
+            ]["required_purged_folds"] or not gate["beats_best_baseline_all_folds"] or not all(
                 evidence.get(key) is True for key in (
                     "point_in_time_data_verified", "corporate_action_policy_approved",
                     "quality_thresholds_approved",
                 )
             ):
                 raise ValueError("Development performance or data approval gate failed")
-        if target == "paper" and evidence.get("prospective_confirmation_passed") is not True:
+        if target == "paper" and (
+            not load_owner_policy()["prospective"]["numeric_rmse_limit_approved"]
+            or evidence.get("prospective_confirmation_passed") is not True
+        ):
             raise ValueError("Prospective confirmation gate failed")
-        if target == "champion" and evidence.get("model_risk_review_passed") is not True:
+        if target == "champion" and (
+            not load_owner_policy()["monitoring_alert_limits_approved"]
+            or not load_owner_policy()["holdout_release_approved"]
+            or evidence.get("model_risk_review_passed") is not True
+        ):
             raise ValueError("Model risk review gate failed")
         if target == "archived" and self.champion_version(optional=True) == version:
             raise ValueError("Activate another champion before archiving the current one")
