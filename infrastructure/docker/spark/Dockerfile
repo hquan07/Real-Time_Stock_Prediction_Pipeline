@@ -20,6 +20,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements-spark.txt /tmp/requirements-spark.txt
 RUN python3 -m pip install --no-cache-dir -r /tmp/requirements-spark.txt
 
+# Keep the streaming job in the image so switching repository checkouts cannot
+# replace or hide the running service's code.
+COPY packages/pipeline/src /opt/app/packages/pipeline/src
+ENV PYTHONPATH=/opt/app/packages/pipeline/src
+
 RUN mkdir -p /home/spark/.ivy2/cache /home/spark/.ivy2/jars /opt/spark/checkpoints \
     && chown -R spark:spark /home/spark/.ivy2 /opt/spark/checkpoints
 

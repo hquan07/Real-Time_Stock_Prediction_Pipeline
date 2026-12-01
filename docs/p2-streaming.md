@@ -1,6 +1,6 @@
 # P2 validated Gold stream and EOD orchestration
 
-Updated: 2026-11-29. Branch: `upr/p2-streaming`, based on
+Updated: 2026-12-02. Branch: `upr/p2-streaming`, based on
 `upr/p2-preflight` while PR #5 remains open. The product is still **EOD
 research**; this service does not make the feed realtime or enable signals.
 
@@ -31,8 +31,11 @@ consumer update; v1 rejects other Registry IDs.
 1. Keep a project PostgreSQL backup, then apply migration `0005` with
    `python scripts/migrate.py up` in an environment that can reach PostgreSQL.
 2. Start Kafka, PostgreSQL and Schema Registry, then run
-   `docker compose --env-file .env --profile p2 up -d market-price-spark`.
+   `docker compose --env-file .env --profile p2 up -d --build market-price-spark`.
    The Compose job is a local development deployment using `local[2]`.
+   The Spark image now packages the validated Gold job and its Python package.
+   It does not read its source from the active checkout at runtime, so a
+   branch switch cannot hide the job file while the container is running.
 3. Check `market_price_stream_batches`, `market_price_stream_stage`,
    `market_price_stream_bars`, the job logs and checkpoint directory. A
    nonempty stage after failure is diagnostic evidence; resolve the missing
