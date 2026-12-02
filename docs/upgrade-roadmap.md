@@ -122,6 +122,13 @@ khai báo tường minh. Chi tiết và các giới hạn ở [P4 implementation
 paper mode hay publisher. Không dùng kết quả này làm performance claim hoặc
 mở gate P4 trước khi P3 và các giả định risk/cost được phê duyệt.
 
+**P4 continuation 2026-12-03:** thêm adapter chỉ đọc từ Gold/action/P3
+forecast sang contract P4, xác minh chính xác 34 phiên XNYS, thời điểm trước
+next open và lineage từng snapshot. Adapter chỉ gọi P3 inference với
+`save_predictions=False`; thiếu champion hoặc dữ liệu không hợp lệ sẽ fail
+closed. 23 test P4 đã pass bằng fixture; chưa có xác nhận runtime trên một
+cửa sổ Gold/action thật đủ 34 phiên và chưa mở signal/paper gate.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.

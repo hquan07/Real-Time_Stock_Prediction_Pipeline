@@ -1,6 +1,6 @@
 # P4 implementation — first research slice
 
-Updated: 2026-12-02. Branch: `upr/p4-signal-backtest`, stacked on
+Updated: 2026-12-03. Branch: `upr/p4-signal-backtest`, stacked on
 `upr/p4-preflight` (PR #9). This is an engineering slice, not P4 acceptance.
 
 ## Implemented
@@ -26,6 +26,15 @@ Updated: 2026-12-02. Branch: `upr/p4-signal-backtest`, stacked on
   Decimal cash and position events and a deterministic run ID make the replay
   auditable. The report is always marked `research_only` and
   `performance_claim_eligible=false`.
+- `stock_pipeline.p4.research_adapter` reads the P3 quality-passed Gold frame
+  at an explicit cutoff, verifies the exact trailing 34 XNYS sessions and
+  their next-open availability, then matches each action snapshot to Gold
+  lineage and observation time. A holiday gap, missing snapshot, split,
+  dividend or late observation fails closed. The no-save P3 inference bridge
+  converts exactly one matching result into a P4 forecast. P3 currently omits
+  target session and forecast creation time; the adapter derives the next
+  XNYS session and stamps the actual inference return time. It has no write
+  path, and a missing champion remains a failed P3 result.
 
 The fixture cost and rule values in unit tests are examples only. They are not
 owner-approved trading assumptions. No database writes, signal publication,
@@ -33,10 +42,11 @@ broker order, scheduled job or paper account is connected to this package.
 
 ## Validation
 
-The three focused P4 unit modules passed in the pinned project Docker image:
-17 tests on 2026-12-02. Cases cover BUY/SELL/HOLD/NO_SIGNAL, missing lineage,
+The four focused P4 unit modules passed in the project market-price Docker
+image: 23 tests on 2026-12-03. Cases cover BUY/SELL/HOLD/NO_SIGNAL, missing lineage,
 cutoff and next-open timing, action and indicator warmup, cost arithmetic,
-cash/volume constraints and deterministic replay. This proves only the
+cash/volume constraints, calendar and no-save P3 adapter, and deterministic
+replay. This proves only the
 fixture engine, not strategy quality or runtime integration.
 
 ## Next implementation and release work
@@ -44,10 +54,10 @@ fixture engine, not strategy quality or runtime integration.
 1. Resolve the open P2/P3 branch chain, then run merged CI and a Gold-to-
    forecast smoke. Continue collecting new timely, action-verified sessions
    until the approved P3 gate and prospective model criteria pass.
-2. Add an XNYS calendar verifier and a read-only adapter from approved Gold,
-   action snapshots and approved forecast metadata. Validate session
-   continuity and availability timestamps; reject stale, incomplete or
-   ambiguous inputs. Do not emit model-driven BUY/SELL before the P3 gate.
+2. Validate the read-only adapter against a newly observed, complete Gold and
+   action window when it exists. Add whole-universe checks and an explicit
+   readiness record before wiring the adapter to decision evaluation. Do not
+   emit model-driven BUY/SELL before the P3 gate.
 3. Obtain the P4 owner/reviewer record for execution time, split/dividend and
    delisting accounting, friction sensitivity, risk limits, benchmark and
    evaluation thresholds. Rework the replay for those approved assumptions,
