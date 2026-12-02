@@ -113,6 +113,15 @@ P3 chưa đạt gate và giả định P4 chưa được owner/reviewer phê duy
 bar và snapshot action cho đủ 10 mã; monitor hồi phục healthy. Đây mới là
 phiên đúng thời điểm đầu tiên quan sát được, còn chờ phiên kế tiếp để audit.
 
+**P4 implementation slice 2026-12-02:** `upr/p4-signal-backtest` được stack
+trên preflight PR #9 theo yêu cầu triển khai. Đã thêm contract bất biến cho
+forecast, Gold, decision; RSI/MACD trên cửa sổ Gold sạch; rule fail-closed và
+backtest nghiên cứu một mã, chỉ fill ở open phiên kế tiếp với cost/size cap
+khai báo tường minh. Chi tiết và các giới hạn ở [P4 implementation](p4-implementation.md).
+Đây là engine fixture-only; chưa có adapter Gold/model thật, ledger bền vững,
+paper mode hay publisher. Không dùng kết quả này làm performance claim hoặc
+mở gate P4 trước khi P3 và các giả định risk/cost được phê duyệt.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
@@ -126,7 +135,7 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P3 Preflight | `upr/p3-preflight` | `main` sau P1 | Chốt hợp đồng dữ liệu/đánh giá và inventory có kết quả rõ ràng |
 | P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau khi P3 preflight merge; có thể stack trên preflight khi chờ review; chỉ ghép P2 khi cần sink | Walk-forward, baseline, lineage và promotion gate đạt |
 | P4 Preflight | `upr/p4-preflight` | Stack trên P3 PR #8 để review hợp đồng; không merge trước khi các phụ thuộc đạt | Chốt nguồn dữ liệu, time cutoff, signal/risk/backtest contract và owner decisions cần thiết |
-| P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
+| P4 Signal, risk & backtest | `upr/p4-signal-backtest` | Stack trên `upr/p4-preflight` cho engine nghiên cứu; rebase sau khi P3 được chấp nhận và tích hợp | Backtest/review/paper-risk gate đạt |
 | P5 Product & observability | `upr/p5-pilot-operations` | `main` sau P2–P4 | UAT, monitoring, backup/restore và pilot go/no-go đạt |
 
 Mỗi branch pha phải có: issue/decision record liên kết, checklist phạm vi, test evidence và rollback commit. Khi cần sửa khẩn cấp sau merge, dùng `upr/fix-<muc-tieu>` từ `main`, không mở lại branch pha đã merge.

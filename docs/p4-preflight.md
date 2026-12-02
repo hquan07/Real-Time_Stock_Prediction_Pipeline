@@ -14,7 +14,7 @@ this engineering go-ahead as acceptance of P3 or P4.
 
 | Dependency | Observed evidence | P4 consequence |
 | --- | --- | --- |
-| Integrated branch baseline | PR #5 and draft #6 contain P2; PR #7 and draft #8 contain P3. `main` still ends after P1. P3 is based on P1 Gold and is not integrated with P2. | Review and combine P2/P3, then run the merged CI and a Gold-to-forecast smoke before the P4 implementation branch is based on `main`. Keep this preflight PR stacked on #8 for review. |
+| Integrated branch baseline | PR #5 and draft #6 contain P2; PR #7 and draft #8 contain P3. `main` still ends after P1. P3 is based on P1 Gold and is not integrated with P2. | Review and combine P2/P3, then run merged CI and a Gold-to-forecast smoke before P4 is integrated. The authorized pure research slice is developed on `upr/p4-signal-backtest`, stacked on this preflight branch; it does not release P4. |
 | P3 model gate | Frozen 2026-11-27 manifest: ten symbols have a point-in-time suffix of zero, no verified action window, no verified development evaluation and no model beating the best baseline across all five folds. Audit codes: `NO_POINT_IN_TIME_WINDOW`, `NO_VERIFIED_CORPORATE_ACTION_WINDOW`, `NO_VERIFIED_DEVELOPMENT_EVALUATION`, `NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS`. | Use typed fixture forecasts to build the pure engine; produce no real BUY/SELL decision or strategy score from the current candidates. |
 | Current Gold | The 2026-11-30 replay arrived after its next open. On 2026-12-02, the 2026-12-01 session was published before the next open: quality passed 10/10, Gold and stream each have ten rows, and a matched action snapshot was saved for all ten symbols at 06:14 UTC (zero action symbols). The monitor recovered from `eod_session_stale` to healthy. This is the first observed timely session, pending a later session for the P3 window audit. | Continue consecutive timely EOD collection and action capture. One session does not satisfy the 30-session P3 gate; historical retrieval timestamps cannot be rewritten into point-in-time evidence. |
 | EOD orchestration | P2 defines a daily Airflow EOD DAG at 01:00 UTC and a manual backfill DAG, both paused on creation. No project Airflow container was running at this preflight check; the 2026-12-01 run was a targeted manual invocation. The P2 DAG does not capture the P3 action snapshot. | Deploy and verify the DAG schedule, then add a timed action-capture step or an equivalent operator runbook with failure alerts before relying on uninterrupted P3 evidence collection. |
@@ -103,7 +103,8 @@ holdout release pending. P4 cannot approve those P3 decisions by itself.
    Seal input versions and output a reproducible report with baseline and
    cost/latency sensitivity. Run the agreed paper window before P4 closure.
 
-The P4 implementation branch remains `upr/p4-signal-backtest` in the roadmap.
-After P3 is accepted and the open PR chain is integrated, start it from the
-resulting `main`. Until then this preflight branch is review-only and the
-pure engine can be planned without creating live signals.
+The implementation branch is `upr/p4-signal-backtest`, stacked on this
+preflight branch at the user's request. It may contain only the isolated,
+fixture-driven research engine while the P3 and P4 release gates remain closed.
+Before integration, reconcile the P2/P3 PR chain, rebase on the accepted
+baseline and rerun CI and the Gold-to-forecast smoke.
