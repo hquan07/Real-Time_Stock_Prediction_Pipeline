@@ -103,6 +103,16 @@ audit lineage/thời điểm và lọc train/evaluation theo các phiên sạch;
 Vẫn cần dữ liệu mới đủ 30 phiên liên tiếp, candidate vượt baseline và xác nhận
 prospective. P3 tiếp tục no-go.
 
+**P4 preflight 2026-12-02:** branch `upr/p4-preflight` stack trên P3 commit
+`d7014cb2` để chốt hợp đồng forecast/decision, thời điểm fill, dữ liệu
+backtest, risk và ranh giới publication. Bằng chứng và các quyết định còn chờ
+ở [P4 preflight](p4-preflight.md). Có thể thiết kế engine thuần với fixture;
+signal dựa trên model thật, đánh giá chiến lược và paper pilot vẫn no-go khi
+P3 chưa đạt gate và giả định P4 chưa được owner/reviewer phê duyệt. Phiên
+01/12 đã được publish đúng hạn, quality pass 10/10, Gold/stream mỗi bên 10
+bar và snapshot action cho đủ 10 mã; monitor hồi phục healthy. Đây mới là
+phiên đúng thời điểm đầu tiên quan sát được, còn chờ phiên kế tiếp để audit.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
@@ -115,6 +125,7 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
 | P3 Preflight | `upr/p3-preflight` | `main` sau P1 | Chốt hợp đồng dữ liệu/đánh giá và inventory có kết quả rõ ràng |
 | P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau khi P3 preflight merge; có thể stack trên preflight khi chờ review; chỉ ghép P2 khi cần sink | Walk-forward, baseline, lineage và promotion gate đạt |
+| P4 Preflight | `upr/p4-preflight` | Stack trên P3 PR #8 để review hợp đồng; không merge trước khi các phụ thuộc đạt | Chốt nguồn dữ liệu, time cutoff, signal/risk/backtest contract và owner decisions cần thiết |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
 | P5 Product & observability | `upr/p5-pilot-operations` | `main` sau P2–P4 | UAT, monitoring, backup/restore và pilot go/no-go đạt |
 
