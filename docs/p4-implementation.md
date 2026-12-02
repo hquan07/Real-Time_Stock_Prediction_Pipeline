@@ -35,6 +35,11 @@ Updated: 2026-12-03. Branch: `upr/p4-signal-backtest`, stacked on
   target session and forecast creation time; the adapter derives the next
   XNYS session and stamps the actual inference return time. It has no write
   path, and a missing champion remains a failed P3 result.
+- `stock_pipeline.p4.research_ledger` can archive a research report once by
+  run ID. The bytes and SHA-256 are stable; an identical replay is accepted
+  and a changed report with the same ID is rejected. The archive rejects
+  publishable or owner-approved performance flags. It is a local research
+  artifact, not the future paper decision/order/fill database ledger.
 
 The fixture cost and rule values in unit tests are examples only. They are not
 owner-approved trading assumptions. No database writes, signal publication,
@@ -43,10 +48,10 @@ broker order, scheduled job or paper account is connected to this package.
 ## Validation
 
 The four focused P4 unit modules passed in the project market-price Docker
-image: 23 tests on 2026-12-03. Cases cover BUY/SELL/HOLD/NO_SIGNAL, missing lineage,
+image: 25 tests on 2026-12-03. Cases cover BUY/SELL/HOLD/NO_SIGNAL, missing lineage,
 cutoff and next-open timing, action and indicator warmup, cost arithmetic,
-cash/volume constraints, calendar and no-save P3 adapter, and deterministic
-replay. This proves only the
+cash/volume constraints, calendar and no-save P3 adapter, deterministic
+replay and create-only research archiving. This proves only the
 fixture engine, not strategy quality or runtime integration.
 
 ## Next implementation and release work
@@ -64,9 +69,10 @@ fixture engine, not strategy quality or runtime integration.
    a point-in-time universe and portfolio accounting before any performance
    claim. The current future-bar action filter is conservative, but is not a
    substitute for corporate-action accounting.
-4. Add a versioned, create-only decision/order/fill ledger with idempotency,
-   paper-state isolation, kill switch and manual approval. Exercise recovery,
-   duplicate replay and rollback. Keep the legacy signal DAG/publisher off.
+4. Design and add the versioned paper decision/order/fill database ledger,
+   with idempotency, paper-state isolation, kill switch and manual approval.
+   Exercise recovery, duplicate replay and rollback. Keep the legacy signal
+   DAG/publisher off. The local research archive does not satisfy this gate.
 5. Run sealed, out-of-sample evaluation and the agreed paper window only
    after both P3 and P4 gates permit them. Rebase this branch on the accepted
    integrated baseline and rerun the full checks before merge.
