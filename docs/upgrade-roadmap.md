@@ -130,6 +130,16 @@ closed. Thêm archive research tạo một lần theo run ID, replay cùng byte 
 từ chối nội dung xung đột. 25 test P4 đã pass bằng fixture; chưa có xác nhận runtime trên một
 cửa sổ Gold/action thật đủ 34 phiên và chưa mở signal/paper gate.
 
+**P4 engineering follow-up 2026-12-03:** bổ sung kiểm tra Gold/action toàn
+universe; sửa backtest dùng volume phiên đã biết thay cho volume ngày fill;
+thêm risk gate với ngưỡng tường minh, rehearsal dùng cùng rule và migration
+ledger audit chỉ nhận event `research_only`. Migration đã qua apply/rollback/
+reapply cùng replay/seal/tamper drill trên PostgreSQL tạm. 44 test P4 pass.
+Paper pilot và P4 release vẫn no-go vì P3 gate, giả định owner/reviewer và
+thời gian paper thực tế chưa đạt. Bản [đề xuất giả định P4](p4-owner-policy-proposal.md)
+đang chờ product/risk owner và reviewer quyết định; các con số trong đó chưa
+được dùng để mở runtime.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.

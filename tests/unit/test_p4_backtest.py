@@ -130,3 +130,14 @@ def test_explicit_liquidity_and_position_limits_block_orders():
         _config(commission_bps=-1)
     with pytest.raises(ValueError, match="bounded costs/limits"):
         _config(lot_size=1.5)
+
+
+def test_liquidity_cap_uses_known_previous_volume_not_fill_day_volume():
+    bars = _bars()
+    bars[0] = replace(bars[0], volume=1)
+    bars[1] = replace(bars[1], volume=1_000_000)
+    report = run_research_backtest(
+        bars=bars, decisions=[_decision(bars, 0, SignalState.BUY)],
+        config=_config(max_volume_fraction=Decimal("0.5")),
+    )
+    assert report["events"][0]["quantity"] == "0"

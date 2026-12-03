@@ -62,7 +62,7 @@ def run_research_backtest(
         len({bar.ticker for bar in bars}) != 1
     ) or any(not bar.action_clean for bar in bars):
         raise ValueError("Backtest needs one ordered action-clean Gold series")
-    if any(bar.available_at > next_bar.open_at for bar, next_bar in zip(bars, bars[1:])):
+    if any(bar.available_at >= next_bar.open_at for bar, next_bar in zip(bars, bars[1:])):
         raise ValueError("Gold was not available before the next session open")
     if len({item.as_of_session for item in decisions}) != len(decisions) or (
         [item.as_of_session for item in decisions] != sorted(
@@ -119,7 +119,9 @@ def run_research_backtest(
             fill_price = _amount(future.open, "open") * (
                 1 + slip if item.state == SignalState.BUY else 1 - slip
             )
-            volume_cap = Decimal(future.volume) * config.max_volume_fraction
+            # The fill day's total volume is unknown at its open. Size from
+            # the last completed session's volume instead.
+            volume_cap = Decimal(current.volume) * config.max_volume_fraction
             notional_cap = config.order_notional / fill_price
             if item.state == SignalState.BUY:
                 equity = cash + shares * fill_price

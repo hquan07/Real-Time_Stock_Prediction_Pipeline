@@ -94,6 +94,15 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test-only-placeholder
         run: python scripts/ci/p1_ci_drill.py
+      - name: Verify P4 rehearsal ledger integrity
+        env:
+          PYTHONPATH: packages/pipeline/src
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: stockdb
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-placeholder
+        run: python scripts/ci/check_p4_rehearsal_ledger.py
 
   spark-runtime:
     runs-on: ubuntu-latest

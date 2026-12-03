@@ -12,6 +12,7 @@ from stock_pipeline.ml.research_dataset import FEATURE_CONTRACT_VERSION
 from stock_pipeline.p4.indicators import compute_indicators
 from stock_pipeline.p4.research_adapter import (
     adapt_p3_forecast, load_research_forecast, load_research_window,
+    load_universe_windows,
     prepare_research_window,
 )
 
@@ -202,4 +203,48 @@ def test_forecast_loader_calls_p3_only_in_no_save_mode(tmp_path):
         load_research_forecast(
             window=window, clock=lambda: cutoff + timedelta(minutes=1),
             inference=lambda **kwargs: {"status": "failed", "predictions_saved": 0},
+        )
+
+
+def test_named_universe_requires_every_gold_and_action_row(monkeypatch, tmp_path):
+    frame, cutoff = _fixture(tmp_path)
+    other = frame.copy()
+    other["ticker"] = "BBB"
+    other["event_id"] = other["event_id"].map(lambda value: value + "-bbb")
+    other["quality_run_id"] = other["quality_run_id"].map(
+        lambda value: value + "-bbb"
+    )
+    combined = pd.concat([frame, other], ignore_index=True)
+    monkeypatch.setattr(
+        "stock_pipeline.p4.research_adapter.load_gold_history",
+        lambda **kwargs: combined,
+    )
+    with pytest.raises(ValueError, match="universe mismatch"):
+        load_universe_windows(
+            symbols=["AAA", "BBB"], as_of_session=date(2026, 12, 2),
+            availability_cutoff=cutoff, action_directory=tmp_path,
+        )
+    for _, row in other.iterrows():
+        path = tmp_path / f"{row['date'].date()}.json"
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload["rows"].append({
+            "symbol": "BBB", "event_id": row["event_id"],
+            "quality_run_id": row["quality_run_id"],
+            "bar_match_verified": True, "dividend": 0, "split_ratio": 0,
+        })
+        path.write_text(json.dumps(payload), encoding="utf-8")
+    windows = load_universe_windows(
+        symbols=["AAA", "BBB"], as_of_session=date(2026, 12, 2),
+        availability_cutoff=cutoff, action_directory=tmp_path,
+    )
+    assert set(windows) == {"AAA", "BBB"}
+    assert all(len(window.bars) == 34 for window in windows.values())
+    monkeypatch.setattr(
+        "stock_pipeline.p4.research_adapter.load_gold_history",
+        lambda **kwargs: frame,
+    )
+    with pytest.raises(ValueError, match="universe is incomplete"):
+        load_universe_windows(
+            symbols=["AAA", "BBB"], as_of_session=date(2026, 12, 2),
+            availability_cutoff=cutoff, action_directory=tmp_path,
         )

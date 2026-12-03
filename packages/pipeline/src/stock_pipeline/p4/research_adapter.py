@@ -52,7 +52,7 @@ def _calendar_window(as_of_session: date) -> tuple[list[date], date, datetime]:
 
 def _action_observed_at(
     path: Path, *, bar: GoldBar, cutoff: datetime, next_open: datetime,
-    policy_version: str,
+    policy_version: str, expected_symbols: set[str] | None = None,
 ) -> datetime:
     if not path.is_file():
         raise ValueError(f"Missing action snapshot for {bar.session}")
@@ -67,7 +67,13 @@ def _action_observed_at(
     _aware(observed, "action observed_at")
     if not bar.available_at <= observed <= cutoff or observed >= next_open:
         raise ValueError(f"Action snapshot was not available before next open for {bar.session}")
-    matches = [row for row in payload.get("rows", []) if row.get("symbol") == bar.ticker]
+    rows = payload.get("rows", [])
+    if expected_symbols is not None and (
+        not isinstance(rows, list) or len(rows) != len(expected_symbols) or
+        {row.get("symbol") for row in rows} != expected_symbols
+    ):
+        raise ValueError(f"Action snapshot universe mismatch for {bar.session}")
+    matches = [row for row in rows if row.get("symbol") == bar.ticker]
     if len(matches) != 1:
         raise ValueError(f"Action snapshot has no unique row for {bar.ticker}")
     row = matches[0]
@@ -86,6 +92,7 @@ def _action_observed_at(
 def prepare_research_window(
     frame: pd.DataFrame, *, ticker: str, as_of_session: date,
     availability_cutoff: datetime, action_directory: Path,
+    expected_symbols: set[str] | None = None,
 ) -> ResearchWindow:
     """Validate P3 Gold rows and immutable action files without writing either."""
     _aware(availability_cutoff, "availability_cutoff")
@@ -135,7 +142,7 @@ def prepare_research_window(
         observed_at = _action_observed_at(
             action_directory / f"{session.isoformat()}.json", bar=bar,
             cutoff=availability_cutoff, next_open=following_open,
-            policy_version=policy_version,
+            policy_version=policy_version, expected_symbols=expected_symbols,
         )
         bars.append(bar)
     return ResearchWindow(
@@ -161,6 +168,31 @@ def load_research_window(
         availability_cutoff=availability_cutoff,
         action_directory=action_directory,
     )
+
+
+def load_universe_windows(
+    *, symbols: list[str], as_of_session: date,
+    availability_cutoff: datetime, action_directory: Path,
+) -> dict[str, ResearchWindow]:
+    """Read and verify the entire named P3 universe at one cutoff."""
+    _aware(availability_cutoff, "availability_cutoff")
+    if not symbols or len(symbols) != len(set(symbols)):
+        raise ValueError("P4 universe must be nonempty and unique")
+    frame = load_gold_history(
+        as_of_session=as_of_session.isoformat(),
+        availability_cutoff=availability_cutoff,
+        symbols=symbols, lookback_days=MIN_CLEAN_BARS * 4,
+    )
+    if set(frame["ticker"]) != set(symbols):
+        raise ValueError("P4 Gold universe is incomplete")
+    return {
+        symbol: prepare_research_window(
+            frame.loc[frame["ticker"] == symbol], ticker=symbol,
+            as_of_session=as_of_session, availability_cutoff=availability_cutoff,
+            action_directory=action_directory,
+            expected_symbols=set(symbols),
+        ) for symbol in symbols
+    }
 
 
 def adapt_p3_forecast(

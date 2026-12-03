@@ -104,7 +104,8 @@ holdout release pending. P4 cannot approve those P3 decisions by itself.
    cost/latency sensitivity. Run the agreed paper window before P4 closure.
 
 The implementation branch is `upr/p4-signal-backtest`, stacked on this
-preflight branch at the user's request. It may contain only the isolated,
-fixture-driven research engine while the P3 and P4 release gates remain closed.
-Before integration, reconcile the P2/P3 PR chain, rebase on the accepted
-baseline and rerun CI and the Gold-to-forecast smoke.
+preflight branch at the user's request. It now contains the fixture-driven
+research engine, a read-only P3 bridge and an isolated rehearsal risk/ledger
+path. The P3 and P4 release gates remain closed; no model-driven signal or
+paper pilot is activated. Before integration, reconcile the P2/P3 PR chain,
+rebase on the accepted baseline and rerun CI and the Gold-to-forecast smoke.
