@@ -8,6 +8,7 @@ import pytest
 
 from stock_pipeline.p4.backtest import BacktestConfig, run_research_backtest
 from stock_pipeline.p4.contracts import Decision, GoldBar, SignalState
+from stock_pipeline.p4.research_evaluation import run_approved_cost_sensitivity
 
 
 UTC = timezone.utc
@@ -141,3 +142,19 @@ def test_liquidity_cap_uses_known_previous_volume_not_fill_day_volume():
         config=_config(max_volume_fraction=Decimal("0.5")),
     )
     assert report["events"][0]["quantity"] == "0"
+
+
+def test_owner_cost_sensitivity_is_deterministic_and_research_only():
+    bars = _bars()
+    decisions = [_decision(bars, 0, SignalState.BUY),
+                 _decision(bars, 1, SignalState.SELL)]
+    report = run_approved_cost_sensitivity(bars=bars, decisions=decisions)
+    assert report == run_approved_cost_sensitivity(bars=bars, decisions=decisions)
+    assert report["policy_decision_id"] == "P4-OWNER-2026-12-05-01"
+    assert report["performance_claim_eligible"] is False
+    assert [item["cost_multiplier"] for item in report["scenarios"]] == [
+        "0.5", "1", "2",
+    ]
+    assert [item["commission_bps"] for item in report["scenarios"]] == [
+        "5.0", "10", "20",
+    ]

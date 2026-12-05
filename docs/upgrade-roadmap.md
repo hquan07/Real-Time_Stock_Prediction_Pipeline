@@ -140,6 +140,17 @@ thời gian paper thực tế chưa đạt. Bản [đề xuất giả định P4
 đang chờ product/risk owner và reviewer quyết định; các con số trong đó chưa
 được dùng để mở runtime.
 
+**P4 owner decision 2026-12-05:** owner duyệt nguyên đề xuất giả định cho
+paper rehearsal, decision `P4-OWNER-2026-12-05-01`; cấu hình máy đọc được tại
+`packages/pipeline/src/stock_pipeline/p4/p4_owner_policy.json`. Reviewer độc
+lập, đặc tả action/delisting, P3 gate và 12 tuần paper vẫn pending; policy
+không bật publisher, broker order hay paper pilot.
+
+**P4 acceptance audit 2026-12-05:** [biên bản NO-GO](p4-acceptance-2026-12-05.md)
+ghi nhận owner đã duyệt giả định rehearsal nhưng audit manifest P3 cũ vẫn có
+4 blocker, PR P2/P3 chưa tích hợp, reviewer và 12 tuần paper chưa có bằng
+chứng. 47 test P4 pass; kiểm thử không thay thế các gate dữ liệu/thời gian.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.

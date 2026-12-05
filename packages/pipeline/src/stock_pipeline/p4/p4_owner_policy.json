@@ -1,0 +1,39 @@
+{
+  "version": "p4-paper-rehearsal-policy-v1",
+  "decision_id": "P4-OWNER-2026-12-05-01",
+  "owner_approved_on": "2026-12-05",
+  "approval_source": "repository-owner conversation",
+  "independent_review_approved": false,
+  "paper_pilot_enabled": false,
+  "signal_publication_enabled": false,
+  "broker_orders_enabled": false,
+  "price_basis": "raw_price_return",
+  "execution": "next_eligible_xnys_open",
+  "corporate_actions": "exclude_any_action_in_34_bar_indicator_window",
+  "virtual_account": {
+    "currency": "USD",
+    "initial_cash": "100000",
+    "long_only": true,
+    "lot_size": 1
+  },
+  "friction_and_size": {
+    "order_notional": "1000",
+    "commission_bps": "10",
+    "slippage_bps": "10",
+    "max_previous_volume_fraction": "0.01",
+    "max_symbol_fraction": "0.05",
+    "cost_sensitivity_multipliers": ["0.5", "1", "2"]
+  },
+  "paper_risk": {
+    "max_sector_fraction": "0.20",
+    "max_gross_fraction": "0.50",
+    "max_daily_loss_fraction": "0.02",
+    "max_gold_age_seconds": 43200,
+    "max_model_age_seconds": 604800,
+    "manual_approval_required": true,
+    "kill_switch_default_on": true
+  },
+  "minimum_paper_weeks": 12,
+  "promotion_threshold_approved": false,
+  "action_delisting_accounting_approved": false
+}

@@ -1,6 +1,6 @@
 # P4 implementation — engineering and release status
 
-Updated: 2026-12-03. Branch: `upr/p4-signal-backtest`, stacked on
+Updated: 2026-12-05. Branch: `upr/p4-signal-backtest`, stacked on
 `upr/p4-preflight` (PR #9). PR #10 is draft. Engineering progress does not
 equal P4 release acceptance.
 
@@ -58,15 +58,17 @@ equal P4 release acceptance.
   exists. A seal event closes the run. An interrupted decision/risk pair can
   be replayed without rewriting the first event.
 
-The fixture cost, rule and risk values in unit tests are examples only. They
-are not owner-approved trading assumptions. The rehearsal writer only writes
+The fixture rule values in unit tests are examples only. The owner approved
+paper-rehearsal cost and risk values in
+[decision P4-OWNER-2026-12-05-01](p4-owner-policy-proposal.md); these values
+are not a strategy or paper-pilot approval. The rehearsal writer only writes
 to its explicitly called PostgreSQL tables; no signal publication, broker
 order, scheduled job or funded paper account is connected to this package.
 
 ## Validation
 
 The P4 unit modules passed in the project market-price Docker image:
-44 tests on 2026-12-03. Cases cover BUY/SELL/HOLD/NO_SIGNAL, lineage,
+47 tests on 2026-12-05. Cases cover BUY/SELL/HOLD/NO_SIGNAL, lineage,
 cutoff and next-open timing, action and indicator warmup, cost arithmetic,
 known-volume sizing, calendar/universe checks, no-save P3 adapter, risk
 blocks, deterministic replay and create-only archiving. A disposable
@@ -75,13 +77,19 @@ create/replay/seal/tamper checks for the rehearsal ledger. CI runs the same
 database drill. These checks prove the fixture engine and storage behavior,
 not strategy quality or a multiweek paper pilot.
 
+Owner-approved rehearsal values are machine-readable and locked by
+`stock_pipeline.p4.owner_policy`. The research-only cost sensitivity runner
+replays half, base and double friction without promoting a strategy. The
+[2026-12-05 acceptance audit](p4-acceptance-2026-12-05.md) records the current
+NO-GO and its exact dependencies.
+
 ## Acceptance evidence matrix
 
 | Gate | Status | Evidence still required |
 | --- | --- | --- |
 | Versioned rules, lineage and fail-closed decisions | Engineering implemented | Real Gold/forecast runtime smoke after integrated P2/P3 baseline. |
-| No-lookahead, costed, deterministic replay | Fixture implemented | Owner-approved costs, action/delisting/universe accounting, benchmark and independent review. |
-| Paper risk and audit trail | Isolated rehearsal implemented | Approved policy values/roles, deployment controls, manual override and recovery drill on the accepted runtime. |
+| No-lookahead, costed, deterministic replay | Fixture implemented; rehearsal cost values approved | Observed friction evidence, action/delisting/universe accounting, benchmark and independent review. |
+| Paper risk and audit trail | Owner approved rehearsal values; isolated ledger implemented | Independent review, deployment controls, manual override and recovery drill on the accepted runtime. |
 | P3 prerequisite | Closed | 30 timely action-verified sessions, model beating baseline in all five folds, prospective confirmation and remaining owner/reviewer gates. |
 | P4 strategy and paper acceptance | Closed | Frozen evaluation, sensitivity and market-regime evidence, then the agreed 8–12 week paper window and go/no-go record. |
 
@@ -94,10 +102,10 @@ not strategy quality or a multiweek paper pilot.
    action window when it exists. Add an explicit readiness record before
    invoking the rehearsal on real forecasts. Do not emit model-driven BUY/SELL
    before the P3 gate.
-3. Obtain the P4 owner/reviewer record for execution time, split/dividend and
-   delisting accounting, friction sensitivity, risk limits, benchmark and
-   evaluation thresholds. A reviewable starting point is the
-   [P4 owner proposal](p4-owner-policy-proposal.md). Rework the replay for approved assumptions,
+3. Obtain independent review and the remaining decisions for split/dividend,
+   delisting accounting, benchmark and strategy thresholds. The owner-approved
+   rehearsal values are in the
+   [P4 policy record](p4-owner-policy-proposal.md). Rework the replay for those assumptions,
    a point-in-time universe and portfolio accounting before any performance
    claim. The current future-bar action filter is conservative, but is not a
    substitute for corporate-action accounting.
