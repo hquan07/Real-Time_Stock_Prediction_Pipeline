@@ -100,7 +100,10 @@ exercises split quantity changes, dividend receivables and payments, fractional
 entitlement, and explicit delisting settlement. The command
 `scripts/p4_account_holding.py` writes a source-fingerprinted research report
 once. This holding reference is available for accounting review while the
-performance-grade paper account specification remains pending.
+performance-grade paper account specification remains pending. The owner
+approved holding-reference accounting for research under
+`P4-OWNER-2026-12-06-02`. Exact-session comparison is available through
+`--strategy-report`, with Gold lineage and equal starting equity checks.
 
 The cost-sensitivity runner also reports marked equity for each session,
 maximum drawdown, total return, zero-risk-free Sharpe, annualized volatility

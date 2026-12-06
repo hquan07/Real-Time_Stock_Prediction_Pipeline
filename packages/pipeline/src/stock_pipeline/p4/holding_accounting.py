@@ -57,10 +57,16 @@ def account_holding(*, bars: list[GoldBar], actions: list[HoldingAction],
                     initial_at: datetime) -> dict:
     """Mark one frozen holding; require explicit action and delisting evidence."""
     _aware(initial_at, "initial_at")
+    from stock_pipeline.p4.owner_policy import load_holding_reference_policy
+
+    approval = load_holding_reference_policy()
     shares = _amount(initial_shares, "initial_shares")
     cash = _amount(initial_cash, "initial_cash")
     if shares < 0 or cash < 0 or not bars or len({bar.ticker for bar in bars}) != 1:
         raise ValueError("Holding requires one symbol and nonnegative balances")
+    initial_equity = cash + shares * _amount(bars[0].open, "initial_open")
+    if initial_equity <= 0:
+        raise ValueError("Holding needs positive opening equity")
     sessions = [bar.session for bar in bars]
     if sessions != sorted(set(sessions)) or initial_at > bars[0].open_at:
         raise ValueError("Holding must be frozen before its first open with ordered unique sessions")
@@ -137,7 +143,9 @@ def account_holding(*, bars: list[GoldBar], actions: list[HoldingAction],
         "initial_cash": str(initial_cash), "initial_shares": str(initial_shares),
         "fractional_shares": "retained_as_entitlement",
         "research_only": True, "performance_claim_eligible": False,
-        "accounting_policy_approved": False,
+        "initial_equity_at_first_open": str(initial_equity),
+        "accounting_policy_approved": True,
+        "accounting_policy_decision_id": approval["decision_id"],
         "entries": entries, "marks": marks,
     }
     report["report_sha256"] = sha256(json.dumps(

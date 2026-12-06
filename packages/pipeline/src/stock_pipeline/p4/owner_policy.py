@@ -15,6 +15,20 @@ POLICY_PATH = Path(__file__).with_name("p4_owner_policy.json")
 POLICY_VERSION = "p4-paper-rehearsal-policy-v1"
 
 
+def load_holding_reference_policy() -> dict:
+    record, _, _ = load_owner_rehearsal_policy()
+    approval = record.get("holding_reference_accounting")
+    if approval != {
+        "decision_id": "P4-OWNER-2026-12-06-02", "approved_on": "2026-12-06",
+        "approved_by": "repository_owner", "scope": "research_benchmark",
+        "split": "multiply_quantity_retain_fractional_entitlement",
+        "dividend": "receivable_until_confirmed_payment",
+        "delisting": "explicit_settlement_or_block",
+    }:
+        raise ValueError("Holding reference accounting requires the approved research policy")
+    return approval
+
+
 def load_owner_rehearsal_policy() -> tuple[dict, BacktestConfig, PaperRiskPolicy]:
     """Load only the approved rehearsal parameters, never open paper mode."""
     record = json.loads(POLICY_PATH.read_text(encoding="utf-8"))

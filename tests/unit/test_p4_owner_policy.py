@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from stock_pipeline.p4.owner_policy import load_owner_rehearsal_policy
+from stock_pipeline.p4.owner_policy import load_holding_reference_policy
 
 
 def test_approved_rehearsal_values_keep_release_closed():
@@ -17,6 +18,7 @@ def test_approved_rehearsal_values_keep_release_closed():
     assert backtest.max_volume_fraction == Decimal("0.01")
     assert risk.max_daily_loss_fraction == Decimal("0.02")
     assert risk.manual_approval_required is True
+    assert load_holding_reference_policy()["decision_id"] == "P4-OWNER-2026-12-06-02"
 
 
 def test_policy_loader_rejects_releasing_the_pilot(monkeypatch, tmp_path):

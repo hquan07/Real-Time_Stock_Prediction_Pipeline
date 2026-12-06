@@ -1,7 +1,8 @@
 # Holding accounting for P4 review
 
-Status on 2026-12-06 is implemented for research review. The owner record
-still has `action_delisting_accounting_approved=false`.
+Status on 2026-12-06 is owner approved for the research benchmark under
+decision `P4-OWNER-2026-12-06-02`. The machine-readable decision is recorded
+under `holding_reference_accounting` in `p4_owner_policy.json`.
 
 The new `stock_pipeline.p4.holding_accounting.account_holding` values one
 frozen long-only holding against raw Gold prices and explicit action records.
@@ -38,7 +39,11 @@ Bars use the existing `GoldBar` fields. Actions use `HoldingAction` fields.
 All timestamps include a timezone. The CLI writes the input SHA-256 and
 accounting result fingerprint to a create-only report.
 
-Before using this as the accepted benchmark, the owner and independent reviewer
-must approve entitlement/fractional handling and supply the actual corporate-action,
-settlement, sector, universe and friction data. Strategy thresholds and the
+Pass `--strategy-report <evaluation.json>` to compare with a replay evaluation.
+The comparison requires the same ticker, sessions, Gold event IDs, quality run
+IDs and starting equity. The report stores the strategy report hash.
+
+The owner approved entitlement and fractional handling for the research reference.
+Independent review and actual corporate-action, settlement, sector, universe
+and friction data are required for performance-grade accounting. Strategy thresholds and the
 12-week paper decision remain separate items in the P4 owner record.

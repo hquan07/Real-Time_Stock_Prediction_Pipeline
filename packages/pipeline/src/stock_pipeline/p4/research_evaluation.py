@@ -8,7 +8,7 @@ from math import sqrt
 
 import numpy as np
 
-from stock_pipeline.p4.backtest import run_research_backtest
+from stock_pipeline.p4.backtest import _amount, run_research_backtest
 from stock_pipeline.p4.contracts import Decision, GoldBar
 from stock_pipeline.p4.owner_policy import load_owner_rehearsal_policy
 
@@ -68,13 +68,15 @@ def evaluate_research_replay(*, bars: list[GoldBar], decisions: list[Decision],
         "replay_run_id": replay["run_id"], "ticker": replay["ticker"],
         "research_only": True, "performance_claim_eligible": False,
         "strategy": summarize_equity(curve),
+        "initial_equity": str(config.initial_cash),
         "benchmarks": {
             "cash_zero_return": summarize_equity([config.initial_cash] * len(curve)),
             "frictionless_buy_and_hold_price_reference": summarize_equity(benchmark),
         },
         "benchmark_approved": False,
         "equity_by_session": [
-            {"session": bar.session.isoformat(), "equity": str(value)}
+            {"session": bar.session.isoformat(), "equity": str(value),
+             "event_id": bar.event_id, "quality_run_id": bar.quality_run_id}
             for bar, value in zip(bars, curve[1:])
         ],
         "commission_total": str(sum(Decimal(event["commission"]) for event in replay["events"])),
@@ -88,6 +90,42 @@ def evaluate_research_replay(*, bars: list[GoldBar], decisions: list[Decision],
             ),
             "sessions": len(excess),
         },
+    }
+
+
+def compare_holding_benchmark(*, strategy: dict, holding: dict) -> dict:
+    """Compare one exact Gold window under the approved research accounting."""
+    from stock_pipeline.p4.owner_policy import load_holding_reference_policy
+
+    approval = load_holding_reference_policy()
+    if strategy.get("schema") != "p4-research-evaluation-v1" or (
+        holding.get("schema") != "p4-holding-accounting-research-v1"
+        or holding.get("accounting_policy_decision_id") != approval["decision_id"]
+        or holding.get("accounting_policy_approved") is not True
+        or strategy.get("ticker") != holding.get("ticker")
+    ):
+        raise ValueError("Strategy and approved holding benchmark must share a symbol")
+    strategy_marks, holding_marks = strategy["equity_by_session"], holding["marks"]
+    keys = ("session", "event_id", "quality_run_id")
+    if [tuple(row[key] for key in keys) for row in strategy_marks] != [
+        tuple(row[key] for key in keys) for row in holding_marks
+    ] or not strategy_marks:
+        raise ValueError("Benchmark Gold lineage or sessions differ from strategy")
+    initial = _amount(strategy["initial_equity"], "initial_equity")
+    if initial <= 0 or initial != _amount(holding["initial_equity_at_first_open"], "holding_initial_equity"):
+        raise ValueError("Benchmark and strategy must have equal positive starting equity")
+    strategy_return = _amount(strategy_marks[-1]["equity"], "strategy_equity") / initial - 1
+    holding_return = _amount(holding_marks[-1]["equity"], "holding_equity") / initial - 1
+    return {
+        "schema": "p4-research-benchmark-comparison-v1",
+        "ticker": strategy["ticker"], "strategy_run_id": strategy["replay_run_id"],
+        "accounting_policy_decision_id": approval["decision_id"],
+        "strategy_total_return": str(strategy_return),
+        "holding_total_return": str(holding_return),
+        "excess_total_return": str(strategy_return - holding_return),
+        "sessions": [row["session"] for row in strategy_marks],
+        "research_only": True, "performance_claim_eligible": False,
+        "investable_benchmark_friction_approved": False,
     }
 
 

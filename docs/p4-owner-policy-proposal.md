@@ -2,6 +2,12 @@
 
 Status: **owner approved for isolated paper rehearsal** on 2026-12-05,
 decision `P4-OWNER-2026-12-05-01`; independent review remains pending.
+On 2026-12-06 the owner also approved the separate holding-reference
+accounting for a research benchmark under `P4-OWNER-2026-12-06-02`.
+The [accounting record](p4-holding-accounting.md) covers split quantity,
+fractional entitlement, dividend receivables/confirmed payments and explicit
+delisting settlement. Account trading, sector/universe evidence, observed
+friction and independent review remain pending.
 The machine-readable record is
 [p4_owner_policy.json](../packages/pipeline/src/stock_pipeline/p4/p4_owner_policy.json).
 Prepared 2026-12-03 for a virtual USD research account. It

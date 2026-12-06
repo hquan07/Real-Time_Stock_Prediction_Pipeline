@@ -35,5 +35,14 @@
   },
   "minimum_paper_weeks": 12,
   "promotion_threshold_approved": false,
-  "action_delisting_accounting_approved": false
+  "action_delisting_accounting_approved": false,
+  "holding_reference_accounting": {
+    "decision_id": "P4-OWNER-2026-12-06-02",
+    "approved_on": "2026-12-06",
+    "approved_by": "repository_owner",
+    "scope": "research_benchmark",
+    "split": "multiply_quantity_retain_fractional_entitlement",
+    "dividend": "receivable_until_confirmed_payment",
+    "delisting": "explicit_settlement_or_block"
+  }
 }
