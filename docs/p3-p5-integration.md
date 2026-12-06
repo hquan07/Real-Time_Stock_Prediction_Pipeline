@@ -42,6 +42,15 @@ CI on this branch must cover syntax/configuration, all unit suites, clean DB
 migration apply/rollback/reapply, P4 ledger integrity, P3 image entrypoints,
 P5 API/browser/failure drills and all image scans. A passing CI run makes the
 combined code reviewable. It does not open the holdout or start paper mode.
+The integrated commit `ddc8fd50` passed all seven CI jobs on 2026-12-06.
+The existing evidence collector remained healthy on its original checkout
+and reported one contiguous timely Gold/action session out of the required
+30. A read-only audit of its latest frozen 2026-12-04 manifest with the
+integrated P3 code exited 2 with `NO_POINT_IN_TIME_WINDOW`,
+`NO_VERIFIED_CORPORATE_ACTION_WINDOW`, `INSUFFICIENT_VERIFIED_FOLD_DATA` and
+`NO_VERIFIED_DEVELOPMENT_EVALUATION`. The holdout release and independent
+reviewer decision is also pending. These are current no-go results, not CI
+failures.
 Before a candidate is considered for promotion, rerun `p3_gate_audit.py`
 against the latest frozen daily manifest and action directory, then validate
 the candidate and prospective report with the approved owner policy. Review
