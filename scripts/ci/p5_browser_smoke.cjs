@@ -11,6 +11,8 @@ const assert = require('node:assert/strict');
   for(const width of [1440,390]) {
    const page=await browser.newPage({viewport:{width,height:1000}});
    await page.goto(process.env.P5_TEST_URL,{waitUntil:'domcontentloaded'});
+   await page.locator('.js-plotly-plot').waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'overview mobile overflow');
    await page.getByRole('button',{name:'Portfolio',exact:true}).click();
    await page.getByText('Sign in to view your portfolio.').waitFor();
    await page.getByLabel('Access token').fill(tokens.alice);

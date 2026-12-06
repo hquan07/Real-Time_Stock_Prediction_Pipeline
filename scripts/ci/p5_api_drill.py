@@ -58,6 +58,10 @@ def main():
     call('/portfolio/bob', 'alice', expected=403)
     call('/operations', 'reader', expected=403)
     call('/session', 'invalid', expected=401)
+    with psycopg2.connect(**settings.connect_kwargs()) as connection, connection.cursor() as cursor:
+        cursor.execute("DELETE FROM companies WHERE ticker='P5TEST'")
+    assert [row['value'] for row in call('/tickers')['data']]==['P5TEST']
+    # Legacy company metadata is optional; the approved EOD universe is authoritative.
     call('/stock/P5TEST?period=bad', expected=422)
     assert call('/stock/P5EMPTY')['state']=='empty'
     assert call('/portfolio/me','alice')['data'][0]['quantity'] == 10

@@ -9,6 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 
 from core.auth import Principal, require_scope
+from stock_pipeline.ingestion.fetcher.tickers import get_ticker_list
 
 router = APIRouter()
 
@@ -62,8 +63,8 @@ async def create_alert(body: NewAlert, request: Request,
         count = await connection.fetchval("SELECT count(*) FROM public.p5_price_alerts WHERE user_id=$1 AND NOT deleted", principal.user_id)
         if count >= 200:
             raise HTTPException(409, "Alert quota reached")
-        if not await connection.fetchval("SELECT EXISTS(SELECT 1 FROM companies WHERE ticker=$1 AND is_active)", body.ticker):
-            raise HTTPException(422, "Unknown active ticker")
+        if body.ticker not in get_ticker_list():
+            raise HTTPException(422, "Ticker is outside the configured EOD universe")
         row = await connection.fetchrow(
             """INSERT INTO public.p5_price_alerts(id,user_id,ticker,condition,price,request_id)
                VALUES($1,$2,$3,$4,$5,$6) RETURNING *""",

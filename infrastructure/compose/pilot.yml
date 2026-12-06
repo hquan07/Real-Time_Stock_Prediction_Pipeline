@@ -23,6 +23,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?set KAFKA_BOOTSTRAP_SERVERS}
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:?set CORS_ALLOW_ORIGINS}
       DASHBOARD_PRINCIPALS_FILE: /run/secrets/dashboard_principals
+      TICKERS: ${TICKERS:-}
       P5_BACKUP_STATUS_FILE: /app/ops/backup-status.json
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]

@@ -53,11 +53,16 @@ log; không log Authorization hoặc body chứa secret. Counter tổng reset kh
 Redis mất dữ liệu hoặc không có traffic 24 giờ; alert lỗi dùng phút hiện tại
 và bốn bucket phút trước, tối thiểu 100 request, tỷ lệ 5xx trên 1%.
 
-Stock cache `api:stock:v3:*` TTL 300 giây, catalog `api:tickers:active:v2`
+Stock cache `api:stock:v3:*` TTL 300 giây, catalog `api:tickers:universe:v3:*`
 TTL 3600 giây; freshness được tính lại khi đọc cache. Khi sửa/revoke quality
 hoặc catalog, operator phải xóa đúng namespace liên quan bằng Redis SCAN
 và UNLINK trước khi công bố correction; không FLUSHALL vì Redis có tác vụ
 khác. Bản cache phản ánh snapshot quality lúc tạo và có thể cũ trong TTL.
+
+Universe EOD trong settings là danh mục được phép theo dõi/tạo alert. Bảng
+`companies` chỉ bổ sung tên hiển thị, không quyết định quyền bật/tắt mã của
+luồng EOD. Khi đổi universe, cập nhật cấu hình nhất quán cho ingest/API và
+collector; mã thiếu Gold vẫn có trong dropdown và hiển thị trạng thái trống.
 
 ## Incident response
 

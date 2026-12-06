@@ -6,6 +6,7 @@ from core.auth import Principal, current_principal, require_scope
 from loguru import logger
 import pandas as pd
 from stock_pipeline.ingestion.market_price.freshness import eod_is_stale
+from stock_pipeline.ingestion.fetcher.tickers import get_ticker_list
 
 from services.data_service import fetch_stock_data
 from services.redis_cache import get_cached_data, set_cached_data
@@ -56,21 +57,23 @@ async def get_active_tickers(request: Request):
     if not pool:
         raise HTTPException(status_code=503, detail="Database unavailable")
 
-    cache_key = "api:tickers:active:v2"
+    symbols = get_ticker_list()
+    cache_key = "api:tickers:universe:v3:"+",".join(symbols)
     cached = await get_cached_data(cache_key)
     if cached:
         return cached
 
     try:
-        query = "SELECT ticker, long_name FROM companies WHERE is_active = true ORDER BY ticker"
+        query = "SELECT ticker, long_name FROM companies WHERE ticker=ANY($1::text[])"
         async with pool.acquire() as connection:
-            records = await connection.fetch(query)
+            records = await connection.fetch(query, symbols)
+        names = {row["ticker"]: row["long_name"] for row in records}
         result = {
             "data": [
-                {"label": f"{row['long_name'] or row['ticker']} ({row['ticker']})", "value": row["ticker"]}
-                for row in records
+                {"label": f"{names.get(symbol) or symbol} ({symbol})", "value": symbol}
+                for symbol in symbols
             ],
-            "meta": _base_meta(source="database", market_status=_market_status()),
+            "meta": _base_meta(source="configured-eod-universe", market_status=_market_status()),
         }
         await set_cached_data(cache_key, result, expire=3600)
         return result

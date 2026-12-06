@@ -489,6 +489,7 @@ services:
       - CORS_ALLOW_ORIGINS=${CORS_ALLOW_ORIGINS:-http://localhost,http://localhost:5173}
       - MODEL_REPORT_DIR=/app/artifacts/model-reports
       - DASHBOARD_PRINCIPALS_FILE=/app/access/principals.json
+      - TICKERS=${TICKERS:-}
       - P5_BACKUP_STATUS_FILE=/app/ops/backup-status.json
       - PIPELINE_ENV=${PIPELINE_ENV:-dev}
     volumes:
@@ -550,6 +551,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       PIPELINE_ENV: ${PIPELINE_ENV:-dev}
       P2_CHECKPOINT_DIR: /checkpoints/market-price-v1/${PIPELINE_ENV:-dev}
+      TICKERS: ${TICKERS:-}
       PYTHONPATH: /workspace/packages/pipeline/src
     volumes:
       - ./packages/pipeline/src:/workspace/packages/pipeline/src:ro

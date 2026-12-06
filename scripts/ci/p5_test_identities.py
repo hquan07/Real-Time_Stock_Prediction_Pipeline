@@ -10,8 +10,12 @@ import secrets
 
 def main():
     directory = Path(os.environ["P5_TEST_DIR"])
+    if not str(directory.resolve()).startswith("/tmp/"):
+        raise RuntimeError("Disposable P5 identities must be under /tmp")
     (directory/"access").mkdir(parents=True, exist_ok=True)
     (directory/"backup").mkdir(exist_ok=True)
+    for name in ("backup-status.json", "stream-status.json"):
+        (directory/"backup"/name).unlink(missing_ok=True)
     tokens = {name: secrets.token_urlsafe(48) for name in ("alice", "bob", "reader", "expired")}
     records = {sha256(token.encode()).hexdigest(): {
         "user_id": name,
