@@ -17,6 +17,7 @@ with DAG(
     default_args=default_args,
     description='Legacy manual research signals; P2 will replace its schedule',
     schedule=None,
+    is_paused_upon_creation=True,
     start_date=datetime(2023, 1, 1),
     catchup=False,
     tags=['trading', 'signals', 'legacy-manual'],

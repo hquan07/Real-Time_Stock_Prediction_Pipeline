@@ -37,6 +37,10 @@ Mục tiêu là chuyển dự án từ một MVP phục vụ học tập/demo th
 | 5. Product & observability | Tuần 11–12 | Pha 2–4 | Dashboard dùng dữ liệu thật, alerting, runbook và UAT pilot |
 
 Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Có thể chuẩn bị các phần độc lập song song theo quyết định owner; không mở tính năng phụ thuộc hoặc nghiệm thu pilot khi gate trước chưa đạt.
+Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Một pha chỉ
+phụ thuộc các pha ghi trong cột phụ thuộc; P3 có thể phát triển trên P1 Gold
+song song với P2. Không kích hoạt model/signal runtime hoặc ghép sink P2 khi
+gate của thành phần tương ứng chưa đạt.
 
 Chi tiết thực thi và các điều kiện còn chặn P0 được ghi tại [preflight README](preflight/README.md).
 
@@ -70,6 +74,52 @@ và RPO/RTO pilot vẫn là gate vận hành trước pilot, không được suy
 local.
 Branch P2 tạm tách từ preflight khi PR #5 còn mở, và sẽ đổi base sau khi
 preflight merge vào `main`.
+**P3 preflight 2026-11-30:** branch `upr/p3-preflight` tách từ `main` sau P1.
+P3 dùng P1 YFinance Gold làm nguồn nghiên cứu, không phụ thuộc sink P2; quyết
+định về cửa sổ dữ liệu, cutoff, holdout, provenance và gate activation nằm tại
+[P3 preflight](p3-preflight.md). PR #5 (tắt lịch DAG legacy) và PR #6 (P2
+streaming) vẫn mở tại thời điểm rà soát. Chỉ chạy runtime ML sau khi thay đổi
+an toàn DAG legacy từ PR #5 có mặt trong nhánh triển khai; PR #6 chỉ cần khi
+P3 chủ đích tiêu thụ sink P2. Backfill YFinance lịch sử đã qua quality và
+đóng băng 252 phiên/10 mã cho nghiên cứu hồi cứu; dữ liệu này không chứng minh
+historical point-in-time availability hoặc đủ điều kiện promote model.
+
+**P3 bắt đầu 2026-11-30:** branch `upr/p3-ml-validation` stack trên
+`upr/p3-preflight`. Slice đầu tiên thêm feature contract, kiểm tra fingerprint
+snapshot, feature theo từng mã, parity as-of/offline, walk-forward cùng ranh
+giới ngày và purge target chạm validation; report so với ba baseline chỉ dùng
+tập phát triển. Kết quả và các gate chưa đạt ghi tại
+[P3 implementation](p3-implementation.md). Holdout chưa được chấm điểm;
+training/inference runtime cũ chưa chuyển sang contract mới và chưa có model
+được promote.
+
+**P3 tiếp tục 2026-11-30:** training legacy đã fail closed; inference P3 đọc
+passed Gold theo availability cutoff và chỉ chạy research no-save khi có
+champion được phê duyệt. Candidate registry mới lưu checksum, feature
+contract, model card, environment lock và approval history, không tự sửa
+pointer champion. Runtime ML có base digest/dependency lock; DAG training và
+signal không còn lịch tự động. Bằng chứng và các gate thực nghiệm chưa đạt
+được cập nhật tại [P3 implementation](p3-implementation.md). P3 chưa đủ điều
+kiện kết thúc vì model không vượt baseline và chưa có dữ liệu point-in-time,
+prospective confirmation hay threshold/policy do owner phê duyệt.
+
+**P3 gate audit 2026-11-30:** kiểm tra thời điểm quality-approved so với
+09:30 New York phiên kế tiếp cho thấy cả 10 mã đều có 0/251 phiên phù hợp
+trong manifest backfill; 2 model cùng đạt 0/5 fold vượt baseline. Đã thêm
+read-only gate audit, chẩn đoán calibration và hàm đo missingness/PSI/hiệu
+năng khi có nhãn. Kết quả vẫn là no-go; chỉ dữ liệu thu thập đúng thời điểm
+ở các phiên mới và một candidate vượt baseline mới có thể mở lại gate.
+
+**P3 follow-up 2026-12-02:** thêm kiểm tra đọc lại lineage MLflow trước khi
+gắn run ID vào candidate, CLI so sánh feature health giữa hai manifest đã
+đóng băng và [chính sách owner](p3-owner-policy.md). Owner đã phê duyệt core
+policy/ngưỡng. P2 Spark image đã được đóng gói mã job và triển khai lại; replay
+30/11 có quality pass, 10 Gold và 10 stream bars nhưng đến sau next open nên
+không là bằng chứng point-in-time. P3 đã có snapshot split/dividend tạo một lần,
+audit lineage/thời điểm và lọc train/evaluation theo các phiên sạch; gate
+`paper`/`champion` khóa khi ngưỡng prospective, alert và holdout còn chờ duyệt.
+Vẫn cần dữ liệu mới đủ 30 phiên liên tiếp, candidate vượt baseline và xác nhận
+prospective. P3 tiếp tục no-go.
 
 ### Quy ước branch theo pha
 
@@ -81,7 +131,8 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P0 Baseline & security | `upr/p0-foundation` | Tag/commit preflight đã xác nhận | Secrets, repository hygiene, CI và smoke test đạt gate |
 | P1 Data contract & storage | `upr/p1-data-contract` | `main` sau P0 | Contract, migrations, quality gate và replay test đạt |
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
-| P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau P1; chỉ ghép P2 khi cần runtime | Walk-forward, baseline, lineage và promotion gate đạt |
+| P3 Preflight | `upr/p3-preflight` | `main` sau P1 | Chốt hợp đồng dữ liệu/đánh giá và inventory có kết quả rõ ràng |
+| P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau khi P3 preflight merge; có thể stack trên preflight khi chờ review; chỉ ghép P2 khi cần sink | Walk-forward, baseline, lineage và promotion gate đạt |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
 | P5 Preflight | `upr/p5-preflight` | Stack độc lập trên baseline hiện tại để chuẩn bị song song | Hợp đồng health, dashboard vận hành và danh sách điều kiện pilot có bằng chứng. Xem [P5 preflight](p5-preflight.md). |
 | P5 Product & observability | `upr/p5-pilot-operations` | Preflight + `main` sau P2; owner yêu cầu triển khai song song P3–P4 | Mã kỹ thuật qua CI/review; pilot chỉ đóng sau tích hợp P3–P4, UAT và go/no-go |

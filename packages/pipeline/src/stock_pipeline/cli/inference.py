@@ -1,185 +1,120 @@
-"""
-Airflow script to run batch inference pipeline.
-Called by prediction_dag.py
-"""
+"""P3 research inference: approved local champion and availability-cutoff Gold."""
 
-from datetime import datetime, date
+from __future__ import annotations
 
-from loguru import logger
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
+
+from stock_pipeline.ml.gold_reader import load_gold_history
+from stock_pipeline.ml.research_dataset import (
+    FEATURE_COLUMNS, FEATURE_CONTRACT_VERSION, build_as_of_features,
+)
+from stock_pipeline.ml.research_registry import ResearchRegistry
+
+
+def load_latest_data(
+    tickers: list[str] | None = None, *, as_of_session: str,
+    availability_cutoff: datetime,
+) -> pd.DataFrame:
+    """Compatibility entrypoint; P3 only reads quality-passed P1 Gold."""
+    return load_gold_history(
+        as_of_session=as_of_session, availability_cutoff=availability_cutoff,
+        symbols=tickers,
+    )
 
 
 def run_inference(
-    tickers: list = None,
-    model_type: str = "random_forest",
+    tickers: list[str] | None = None,
+    model_type: str | None = None,
     save_predictions: bool = True,
+    *,
+    as_of_session: str | None = None,
+    availability_cutoff: datetime | None = None,
+    registry_dir: Path | None = None,
 ) -> dict:
-    """
-    Run batch inference pipeline.
-
-    Args:
-        tickers: List of tickers to predict (None = all available)
-        model_type: Model to use for predictions
-        save_predictions: Whether to save predictions to database
-
-    Returns:
-        Dict with inference stats.
-    """
-    import pandas as pd
-    import numpy as np
-
-    from stock_pipeline.ml.inference.inference import (
-        InferenceEngine,
-        batch_predict,
-        get_model_info,
-    )
-    from stock_pipeline.db.write_prediction import (
-        write_prediction,
-        write_batch_predictions,
-        ensure_predictions_table,
-    )
-
-    start_time = datetime.now()
-    stats = {
-        "model_type": model_type,
-        "start_time": start_time.isoformat(),
-        "predictions_made": 0,
-        "predictions_saved": 0,
-    }
-
-    logger.info(f"🚀 Starting batch inference with {model_type}")
-
+    """Return lineage-rich research forecasts; persisted predictions await P4."""
     try:
-        # Ensure predictions table exists
-        if save_predictions and not ensure_predictions_table():
-            raise RuntimeError("predictions table missing; run migrations before inference")
-
-        # Get model info
-        model_info = get_model_info()
-        stats["model_info"] = model_info
-
-        # Load latest data for prediction
-        df = load_latest_data(tickers)
-
-        if df.empty:
-            raise ValueError("No validated data available; inference aborted")
-
-        logger.info(f"Loaded {len(df)} records for inference")
-
-        from stock_pipeline.ml.feature_engineering.features import build_features
-
-        featured = build_features(df, is_training=False)
-        if featured.empty:
-            raise ValueError("Validated data cannot produce the required model features")
-        featured = featured.groupby("ticker", sort=False).tail(1).reset_index(drop=True)
-
-        # Run batch prediction
-        df_predictions = batch_predict(
-            featured,
-            output_column="predicted_return",
-        )
-
-        # Calculate predicted close from log return
-        df_predictions["predicted_close"] = df_predictions["close"] * np.exp(df_predictions["predicted_return"])
-
-        stats["predictions_made"] = len(df_predictions)
-
-        # Prepare predictions for database
         if save_predictions:
-            predictions = []
-
-            for _, row in df_predictions.iterrows():
-                predictions.append({
-                    "ticker": row.get("ticker", "UNKNOWN"),
-                    "prediction_date": date.today(),
-                    "target_date": date.today(),
-                    "model_name": model_type,
-                    "predicted_close": float(row.get("predicted_close")),
-                    "predicted_return": float(row.get("predicted_return")),
-                    "confidence": None,
-                    "uncertainty_validated": False,
-                    "model_version": model_info.get("version", "1.0"),
-                })
-
-            # Save to database
-            saved_count = write_batch_predictions(predictions)
-            stats["predictions_saved"] = saved_count
-
-            logger.info(f"✅ Saved {saved_count} predictions to database")
-
-        stats["status"] = "success"
-
-    except Exception as e:
-        logger.error(f"Inference failed: {e}")
-        stats["status"] = "failed"
-        stats["error"] = str(e)
-
-    end_time = datetime.now()
-    stats["end_time"] = end_time.isoformat()
-    stats["duration_seconds"] = (end_time - start_time).total_seconds()
-
-    return stats
-
-
-def load_latest_data(tickers: list = None) -> pd.DataFrame:
-    """Load latest data for inference."""
-    import pandas as pd
-
-    try:
-        from sqlalchemy import text
-        from stock_pipeline.db.db_connection import get_session
-
-        query = """
-            SELECT ticker, event_time AS date, open, high, low, close, volume
-            FROM stock_prices_stream
-            WHERE event_time >= NOW() - INTERVAL '180 days'
-            ORDER BY ticker, event_time
-        """
-
-        with get_session() as session:
-            result = session.execute(text(query))
-            rows = result.fetchall()
-
-        if rows:
-            df = pd.DataFrame(
-                rows,
-                columns=["ticker", "date", "open", "high", "low", "close", "volume"]
-            )
-
-            if tickers:
-                df = df[df["ticker"].isin(tickers)]
-
-            return df
-
-    except Exception as e:
-        logger.warning(f"Could not load from database: {e}")
-
-    return pd.DataFrame()
+            raise ValueError("P4 publication gate is closed; use research-only no-save mode")
+        if not as_of_session or availability_cutoff is None:
+            raise ValueError("Explicit as-of session and availability cutoff are required")
+        registry = ResearchRegistry(
+            registry_dir or Path(os.getenv("P3_MODEL_REGISTRY_DIR", "artifacts/p3-registry"))
+        )
+        version = registry.champion_version()
+        metadata, status, _ = registry.inspect(version)
+        if status["state"] != "champion":
+            raise ValueError("No approved champion")
+        if metadata["feature_contract_version"] != FEATURE_CONTRACT_VERSION or (
+            tuple(metadata["features"]) != FEATURE_COLUMNS
+        ):
+            raise ValueError("Champion feature contract mismatch")
+        if model_type and metadata["model_type"] != model_type:
+            raise ValueError("Requested model type is not the approved champion")
+        selected = tickers or metadata["symbols"]
+        if not set(selected).issubset(metadata["symbols"]):
+            raise ValueError("Requested ticker is not in champion universe")
+        history = load_latest_data(
+            selected, as_of_session=as_of_session,
+            availability_cutoff=availability_cutoff,
+        )
+        featured = build_as_of_features(history, as_of_session=as_of_session)
+        current = history.loc[history["date"] == pd.Timestamp(as_of_session, tz="UTC")]
+        if set(featured["ticker"]) != set(selected) or set(current["ticker"]) != set(selected):
+            raise ValueError("Gold is stale or incomplete at as-of session")
+        forecasts = []
+        for _, row in featured.iterrows():
+            symbol = row["ticker"]
+            model, _ = registry.load_champion(symbol)
+            predicted_return = float(model.predict(pd.DataFrame([row[list(FEATURE_COLUMNS)]]))[0])
+            if not np.isfinite(predicted_return):
+                raise ValueError("Champion returned a nonfinite prediction")
+            gold = current.loc[current["ticker"] == symbol].iloc[0]
+            close = float(gold["close"])
+            forecasts.append({
+                "ticker": symbol,
+                "as_of_session": as_of_session,
+                "availability_cutoff": availability_cutoff.astimezone(timezone.utc).isoformat(),
+                "gold_event_id": gold["event_id"],
+                "quality_run_id": gold["quality_run_id"],
+                "model_version": version,
+                "feature_contract_version": FEATURE_CONTRACT_VERSION,
+                "dataset_fingerprint_sha256": metadata["dataset_fingerprint_sha256"],
+                "code_sha": metadata["code_sha"],
+                "predicted_return": predicted_return,
+                "predicted_close": float(close * np.exp(predicted_return)),
+                "research_only": True,
+            })
+        return {"status": "success", "predictions": forecasts,
+                "predictions_saved": 0, "model_version": version}
+    except Exception as error:
+        return {"status": "failed", "error": str(error),
+                "predictions": [], "predictions_saved": 0}
 
 
 def main() -> None:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Run batch inference pipeline")
-    parser.add_argument("--tickers", nargs="+", help="Specific tickers to predict")
-    parser.add_argument(
-        "--model",
-        choices=["random_forest", "lstm"],
-        default="random_forest",
-        help="Model type to use",
-    )
-    parser.add_argument("--no-save", action="store_true", help="Don't save predictions")
-
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tickers", nargs="+")
+    parser.add_argument("--as-of-session", required=True)
+    parser.add_argument("--availability-cutoff", required=True,
+                        type=datetime.fromisoformat)
+    parser.add_argument("--registry", type=Path)
     args = parser.parse_args()
-
     result = run_inference(
-        tickers=args.tickers,
-        model_type=args.model,
-        save_predictions=not args.no_save,
+        tickers=args.tickers, save_predictions=False,
+        as_of_session=args.as_of_session,
+        availability_cutoff=args.availability_cutoff,
+        registry_dir=args.registry,
     )
-
-    print(f"Result: {result}")
-    if result.get("status") != "success":
+    print(json.dumps(result, sort_keys=True))
+    if result["status"] != "success":
         raise SystemExit(1)
 
 

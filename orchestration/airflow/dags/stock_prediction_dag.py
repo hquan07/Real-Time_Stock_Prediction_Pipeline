@@ -24,6 +24,7 @@ with DAG(
     default_args=default_args,
     description='Legacy manual research pipeline; P2 will replace its schedule',
     schedule=None,
+    is_paused_upon_creation=True,
     catchup=False,
     max_active_runs=1,
     tags=['stock', 'prediction', 'legacy-manual'],

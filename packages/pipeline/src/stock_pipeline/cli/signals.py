@@ -55,6 +55,7 @@ def fetch_latest_features(ticker: str, engine) -> dict:
         return {}
 
 def run_signal_generation():
+    raise RuntimeError("P4 signal and risk gate is closed; legacy signal DAG is disabled")
     engine = get_engine()
 
     tickers = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "JPM", "SPY", "QQQ"]

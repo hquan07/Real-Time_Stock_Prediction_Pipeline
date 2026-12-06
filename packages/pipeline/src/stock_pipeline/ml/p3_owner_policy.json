@@ -1,0 +1,43 @@
+{
+  "version": "p3-eod-research-policy-v1",
+  "decision_id": "P3-OWNER-2026-12-02-01",
+  "approved_at": "2026-12-02",
+  "approved_by": "repository_owner",
+  "scope": "eod_research",
+  "price_basis": "raw_ohlcv",
+  "corporate_actions": {
+    "source": "yfinance",
+    "observation_before_next_open_required": true,
+    "exclude_previous_target": true,
+    "exclude_action_and_following_feature_sessions": 10,
+    "max_unresolved_sessions": 0
+  },
+  "quality": {
+    "required_universe_coverage_fraction": 1.0,
+    "max_missing_sessions": 0,
+    "max_duplicate_sessions": 0,
+    "max_invalid_availability_rows": 0,
+    "minimum_contiguous_point_in_time_sessions": 30
+  },
+  "development": {
+    "required_purged_folds": 5,
+    "beat_best_baseline_every_fold": true
+  },
+  "prospective": {
+    "minimum_new_labeled_target_sessions": 30,
+    "numeric_rmse_limit_approved": true,
+    "max_rmse_ratio": 1.0
+  },
+  "monitoring_alert_limits_approved": true,
+  "monitoring_alert_limits": {
+    "max_feature_missing_fraction": 0.0,
+    "max_feature_psi": 0.25,
+    "max_model_age_days": 60
+  },
+  "thresholds_approval": {
+    "decision_id": "P3-OWNER-2026-12-06-01",
+    "approved_by": "repository_owner",
+    "approved_at": "2026-12-06"
+  },
+  "holdout_release_approved": false
+}

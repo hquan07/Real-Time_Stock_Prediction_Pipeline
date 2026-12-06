@@ -195,7 +195,8 @@ class TestAirflowTrainScript:
 
         result = run_train(model_type="random_forest", save_model=False)
 
-        assert result["status"] in ["success", "failed"]
+        assert result["status"] == "failed"
+        assert "Legacy training is disabled" in result["error"]
         assert "duration_seconds" in result
 
     @patch("stock_pipeline.cli.train.load_training_data")
@@ -206,7 +207,7 @@ class TestAirflowTrainScript:
         result = run_train(model_type="random_forest", save_model=False)
 
         assert result["status"] == "failed"
-        assert "validated database data" in result["error"]
+        assert "Legacy training is disabled" in result["error"]
 
 
 class TestFeaturePipeline:
