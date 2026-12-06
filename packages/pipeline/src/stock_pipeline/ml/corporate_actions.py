@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from stock_pipeline.ml.point_in_time import contiguous_suffix, xnys_timeline
+
 
 POLICY_PATH = Path(__file__).with_name("p3_owner_policy.json")
 ACTION_SCHEMA = "p3-yfinance-actions-v1"
@@ -41,8 +43,8 @@ def audit_action_snapshots(
     policy = load_owner_policy()
     ordered = frame.sort_values(["ticker", "date"]).copy()
     ordered["date"] = pd.to_datetime(ordered["date"], utc=True)
-    dates = sorted(ordered["date"].unique())
-    observations: dict[tuple[str, pd.Timestamp], tuple[bool, datetime]] = {}
+    dates, opens = xnys_timeline(ordered["date"])
+    observations: dict[tuple[str, pd.Timestamp], bool] = {}
     for date in dates:
         session = pd.Timestamp(date).date().isoformat()
         path = directory / f"{session}.json" if directory else None
@@ -82,44 +84,24 @@ def audit_action_snapshots(
             split = float(row["split_ratio"])
             if not isfinite(dividend) or not isfinite(split) or dividend < 0 or split < 0:
                 raise ValueError("Invalid corporate action value")
-            observations[(symbol, pd.Timestamp(date))] = (
-                dividend > 0 or split > 0, stamp.astimezone(timezone.utc),
-            )
+            if stamp.astimezone(timezone.utc) < opens[date]:
+                observations[(symbol, date)] = dividend > 0 or split > 0
     per_symbol = {}
     for symbol in symbols:
-        group = ordered.loc[ordered["ticker"] == symbol].reset_index(drop=True)
-        flags = []
-        # Two following observed sessions are needed: one for the target label
-        # and one to verify the action observation for that target session.
-        for index in range(max(0, len(group) - 2)):
-            if index < 10:
-                flags.append(False)
-                continue
-            window = []
-            for prior in range(index - 10, index + 2):
-                date = group.loc[prior, "date"]
-                observed = observations.get((symbol, date))
-                next_session = group.loc[prior + 1, "date"]
-                next_open = pd.Timestamp(
-                    next_session.date().isoformat() + " 09:30",
-                    tz="America/New_York",
-                ).tz_convert("UTC")
-                if observed is None or pd.Timestamp(observed[1]) > next_open:
-                    window.append(None)
-                else:
-                    window.append(observed[0])
-            flags.append(all(value is False for value in window))
-        suffix = 0
-        for eligible in reversed(flags):
-            if not eligible:
-                break
-            suffix += 1
+        observed = [observations.get((symbol, day)) for day in dates]
+        flags = [index >= 10 and all(action is False for action in observed[index - 10:index + 2])
+                 for index in range(len(dates) - 1)]
         per_symbol[symbol] = {
             "comparable_sessions": len(flags),
             "action_clean_sessions": sum(flags),
-            "latest_contiguous_action_clean_sessions": suffix,
+            "latest_contiguous_action_clean_sessions": contiguous_suffix(flags),
+            "latest_contiguous_action_observed_sessions": contiguous_suffix(
+                [action is not None for action in observed]
+            ),
+            "timely_observed_sessions": [day.date().isoformat() for day, action in zip(dates, observed)
+                                        if action is not None],
             "eligible_feature_sessions": [
-                group.loc[index, "date"].date().isoformat()
+                dates[index].date().isoformat()
                 for index, eligible in enumerate(flags) if eligible
             ],
         }
@@ -128,7 +110,7 @@ def audit_action_snapshots(
         "decision_id": policy["decision_id"],
         "required_contiguous_sessions": required_sessions,
         "action_window_ready": all(
-            item["latest_contiguous_action_clean_sessions"] >= required_sessions
+            item["latest_contiguous_action_observed_sessions"] >= required_sessions
             for item in per_symbol.values()
         ),
         "per_symbol": per_symbol,

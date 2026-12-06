@@ -45,7 +45,7 @@ def main() -> int:
     )
     filter_report = {"action_filter_applied": False,
                      "verified_development_sessions": 0,
-                     "longest_contiguous_verified_development_sessions": 0,
+                     "verified_development_sessions_per_symbol": {},
                      "excluded_development_rows": 0}
     if args.verified_only:
         features, filter_report = select_verified_development(

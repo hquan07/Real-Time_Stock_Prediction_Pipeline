@@ -123,12 +123,16 @@ def score(args, metadata: dict, protocol: dict, digest: str) -> dict:
     window = protocol["window"]
     calendar = xcals.get_calendar("XNYS")
     first = calendar.sessions_window(window[0]["feature_session"], -11)[0]
-    last = calendar.next_session(window[-1]["target_session"])
+    last = pd.Timestamp(window[-1]["target_session"])
     dates = calendar.sessions_in_range(first, last)
-    if _time(manifest["snapshot_at"]) > datetime.now(timezone.utc) or not _complete(
+    now = datetime.now(timezone.utc)
+    if _time(manifest["snapshot_at"]) > now or not _complete(
         frame, dates.date.tolist(), symbols,
     ):
-        raise ValueError("Scoring awaits complete Gold through the session after the final target")
+        raise ValueError("Scoring awaits complete Gold through the final target session")
+    final_action = args.actions_dir / f"{last.date().isoformat()}.json"
+    if not final_action.is_file() and now < calendar.session_open(calendar.next_session(last)):
+        raise ValueError("Scoring awaits the final target corporate-action observation")
     frame = frame.loc[frame["date"].isin(dates.tz_localize("UTC"))]
     actions = audit_action_snapshots(
         frame, directory=args.actions_dir, symbols=symbols, snapshot_at=manifest["snapshot_at"],

@@ -30,7 +30,7 @@ def test_prospective_score_requires_forecasts_that_precede_the_target(monkeypatc
                 "thresholds_decision_id": load_owner_policy()["thresholds_approval"]["decision_id"]}
     calendar = xcals.get_calendar("XNYS")
     first = calendar.sessions_window(slot["feature_session"], -11)[0]
-    last = calendar.next_session(slot["target_session"])
+    last = pd.Timestamp(slot["target_session"])
     dates = calendar.sessions_in_range(first, last).tz_localize("UTC")
     frame = pd.DataFrame({"ticker": "AAA", "date": dates,
                           "event_id": [str(i) for i in range(len(dates))],

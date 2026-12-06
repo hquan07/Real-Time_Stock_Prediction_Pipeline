@@ -20,6 +20,7 @@ import sklearn
 
 from stock_pipeline.ml.research_dataset import FEATURE_COLUMNS, FEATURE_CONTRACT_VERSION
 from stock_pipeline.ml.research_evaluation import BASELINE_NAMES
+from stock_pipeline.ml.verified_dataset import development_coverage_ready
 from stock_pipeline.ml.corporate_actions import load_owner_policy
 
 
@@ -272,9 +273,7 @@ class ResearchRegistry:
                 "evaluation_type"
             ) != "verified_point_in_time_development" or not evaluation.get(
                 "action_filter_applied"
-            ) or evaluation.get(
-                "longest_contiguous_verified_development_sessions", 0
-            ) < minimum or (
+            ) or not development_coverage_ready(evaluation, metadata["symbols"], minimum) or (
                 evaluation.get("availability_mode") != "point_in_time"
             ) or not _window_verified(
                 evaluation.get("point_in_time_audit", {}),
@@ -284,7 +283,7 @@ class ResearchRegistry:
             ) or not _window_verified(
                 evaluation.get("corporate_action_audit", {}),
                 ready_key="action_window_ready",
-                suffix_key="latest_contiguous_action_clean_sessions",
+                suffix_key="latest_contiguous_action_observed_sessions",
                 symbols=metadata["symbols"], minimum=minimum,
             ) or evaluation.get("corporate_action_audit", {}).get(
                 "decision_id"

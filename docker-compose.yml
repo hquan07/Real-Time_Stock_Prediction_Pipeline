@@ -243,7 +243,7 @@ services:
       - ./packages/pipeline/src:/app/packages/pipeline/src:ro
       - ./backups:/out:rw
     entrypoint: ["python", "/app/scripts/p3_collect_eod.py"]
-    command: ["--output-dir", "/out/p3-actions", "--loop"]
+    command: ["--output-dir", "/out/p3-actions", "--manifest-dir", "/out/p3-daily-manifests", "--loop"]
     restart: unless-stopped
 
   # ---------------------------

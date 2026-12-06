@@ -25,7 +25,7 @@ def _evaluation(*, point_in_time=False):
         "availability_mode": "point_in_time" if point_in_time else "retrieval_time",
         "action_filter_applied": point_in_time,
         "verified_development_sessions": 30 if point_in_time else 0,
-        "longest_contiguous_verified_development_sessions": 30 if point_in_time else 0,
+        "verified_development_sessions_per_symbol": {"AAA": 30 if point_in_time else 0},
         "point_in_time_audit": {
             "point_in_time_window_ready": point_in_time,
             "required_contiguous_sessions": 30,
@@ -37,7 +37,7 @@ def _evaluation(*, point_in_time=False):
             "action_window_ready": point_in_time,
             "decision_id": "P3-OWNER-2026-12-02-01",
             "required_contiguous_sessions": 30,
-            "per_symbol": {"AAA": {"latest_contiguous_action_clean_sessions": (
+            "per_symbol": {"AAA": {"latest_contiguous_action_observed_sessions": (
                 30 if point_in_time else 0
             )}},
         },

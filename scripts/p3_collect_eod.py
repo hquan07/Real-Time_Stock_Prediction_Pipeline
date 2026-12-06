@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import time
@@ -14,11 +14,15 @@ import pandas as pd
 import psycopg2
 
 from scripts.p3_capture_actions import approved_gold, capture_session, next_open_utc
+from scripts.p3_data_preflight import gold_rows, write_manifest
 from stock_pipeline.config.settings import DatabaseSettings
 from stock_pipeline.ingestion.fetcher.tickers import get_ticker_list
 from stock_pipeline.ingestion.market_price.freshness import expected_eod_session
 from stock_pipeline.ingestion.market_price.publish_yfinance import publish_latest
-from stock_pipeline.ml.corporate_actions import ACTION_SCHEMA, load_owner_policy
+from stock_pipeline.ml.corporate_actions import ACTION_SCHEMA, audit_action_snapshots, load_owner_policy
+from stock_pipeline.ml.point_in_time import audit_next_open_availability
+from stock_pipeline.ml.preflight import DEFAULT_LOOKBACK_SESSIONS, assess_gold_rows, research_sessions
+from stock_pipeline.ml.research_dataset import load_manifest
 
 
 def wait_for_quality(run_id: str, expected: int, *, timeout: int = 600) -> None:
@@ -100,9 +104,45 @@ def collect_once(output_dir: Path) -> dict:
             "symbols": result["symbols"], "snapshot": result["path"]}
 
 
+def freeze_daily_manifest(session: date, directory: Path, actions_dir: Path) -> dict:
+    destination = directory / f"{session.isoformat()}.json"
+    if not destination.exists():
+        sessions = research_sessions(session, DEFAULT_LOOKBACK_SESSIONS)
+        symbols = get_ticker_list()
+        now = datetime.now(timezone.utc)
+        rows = gold_rows(symbols, sessions, now)
+        report = assess_gold_rows(rows, sessions=sessions, symbols=symbols, snapshot_at=now)
+        if not report["freeze_ready"]:
+            raise ValueError(f"Gold coverage failed for the daily manifest ending {session}")
+        try:
+            write_manifest(destination, report, rows)
+        except FileExistsError:
+            pass  # A concurrent invocation may have frozen this exact session.
+    report, frame = load_manifest(destination)
+    if report["cutoff_session"] != session.isoformat():
+        raise ValueError("Daily manifest does not match its collection session")
+    symbols = report["symbols"]
+    required = load_owner_policy()["quality"]["minimum_contiguous_point_in_time_sessions"]
+    pit = audit_next_open_availability(frame, symbols=symbols, required_sessions=required)
+    actions = audit_action_snapshots(
+        frame, directory=actions_dir, symbols=symbols, required_sessions=required,
+        snapshot_at=report["snapshot_at"],
+    )
+    return {
+        "manifest": str(destination), "required_sessions": required,
+        "contiguous_point_in_time_sessions": min(
+            item["latest_contiguous_eligible_sessions"] for item in pit["per_symbol"].values()
+        ),
+        "contiguous_action_observed_sessions": min(
+            item["latest_contiguous_action_observed_sessions"] for item in actions["per_symbol"].values()
+        ),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--manifest-dir", type=Path)
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--interval-seconds", type=int, default=900)
     args = parser.parse_args()
@@ -110,7 +150,12 @@ def main() -> None:
         parser.error("interval-seconds must be at least 60")
     while True:
         try:
-            print(json.dumps(collect_once(args.output_dir), sort_keys=True), flush=True)
+            result = collect_once(args.output_dir)
+            if args.manifest_dir:
+                result.update(freeze_daily_manifest(
+                    date.fromisoformat(result["session"]), args.manifest_dir, args.output_dir,
+                ))
+            print(json.dumps(result, sort_keys=True), flush=True)
         except Exception as error:
             if not args.loop:
                 raise

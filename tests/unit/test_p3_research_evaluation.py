@@ -11,7 +11,24 @@ from stock_pipeline.ml.research_dataset import (
     FEATURE_COLUMNS, build_as_of_features, build_research_features,
     load_feature_contract, load_manifest,
 )
-from stock_pipeline.ml.research_evaluation import evaluate_development
+from stock_pipeline.ml.research_evaluation import evaluate_development, plan_verified_folds
+
+
+def test_verified_fold_planner_handles_symbol_specific_exclusions():
+    dates = pd.date_range("2026-02-02", periods=37, freq="B", tz="UTC")
+    frame = pd.DataFrame([
+        {"ticker": symbol, "date": day, "target_session": target}
+        for index, (day, target) in enumerate(zip(dates, dates[1:]))
+        for symbol in ("AAA", "BBB")
+        if symbol == "BBB" or index not in {3, 12, 23}
+    ])
+    planned = plan_verified_folds(frame, n_splits=5)
+    assert len(planned) == 5
+    for start, end in planned:
+        train = frame.loc[(frame["date"] < start) & (frame["target_session"] < start)]
+        valid = frame.loc[frame["date"].between(start, end)]
+        assert train.groupby("ticker").size().min() >= 20
+        assert valid.groupby("ticker").size().min() >= 2
 
 
 def _prices() -> pd.DataFrame:

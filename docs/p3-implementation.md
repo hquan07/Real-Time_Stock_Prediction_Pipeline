@@ -114,15 +114,19 @@ and candidate creator when using the new manifest. Add `--verified-only` to
 the evaluator and candidate creator when there are at least 30 complete
 attested development sessions before the sealed holdout. This mode keeps only
 rows whose feature Gold was available before the next open and whose action
-window is observed and clean. It drops incomplete cross-symbol dates before
-the five shared walk-forward folds; the report records the excluded row count.
+window is observed and clean. The filter retains eligible rows for unaffected
+symbols on the same date. The five shared walk-forward folds use date boundaries
+chosen from availability counts before reading losses. Each fold retains at
+least 20 purged training rows and two validation rows per symbol. The report
+records coverage per symbol and the excluded row count.
 The registry rejects the retrospective mode even if approval flags are set.
 The audit requires matched action observations for each symbol/session,
 recorded after quality-approved Gold and before the following
 open and present by manifest freeze time. It excludes the prior label and
-the action date plus ten following feature sessions. An action-free eligible
-suffix needs two later sessions to verify the next target's action observation.
-Historical action downloads remain research evidence, not point-in-time proof.
+the action date plus ten following feature sessions. A forecast row needs
+observations for its prior ten XNYS sessions through its target session.
+The coverage gate counts timely observations, including confirmed actions.
+Historical action downloads are retrospective research evidence.
 On 2026-12-01 UTC, the targeted replay of 2026-11-30 completed with a passed
 quality run and ten Gold rows. It was published after the next open and cannot
 count as point-in-time evidence. The P2 Spark image now packages the Gold job;
@@ -164,6 +168,11 @@ the optional `p3` profile. It was started for the existing project on
 The service currently mounts this P3 worktree's source and ignored evidence
 directory. Keep that worktree until the branch is integrated and the service
 is restarted from the canonical checkout with the evidence directory copied.
+The collector writes one immutable manifest per session under
+`backups/p3-daily-manifests/` after verifying its action snapshot. Each cycle
+reports the contiguous Gold and action coverage in its logs. Run
+`scripts/p3_gate_audit.py` against the latest daily manifest to see eligible
+development rows per symbol and whether five purged folds can be planned.
 
 After integration, start only the collector service against the existing
 project network (do not remove orphan containers):
@@ -185,10 +194,10 @@ complete Gold coverage and fingerprint
 `0344177b9815bdb3b21d416e4b8bd310026d4ee4c6cd42c32dacc53813707a2e`.
 Its read-only gate audit, with the available action observations, still returns
 `NO_POINT_IN_TIME_WINDOW` and `NO_VERIFIED_CORPORATE_ACTION_WINDOW`.
-No symbol has a contiguous eligible suffix yet. Action eligibility also
-requires ten prior observed sessions and two later sessions for target checks;
-the approved 30 eligible sessions will therefore take more than 30 fresh
-collection days from this starting point. The evaluation and prospective
+The audit uses actual XNYS opens, so a missing Gold date cannot extend the
+deadline or bridge a gap. The minimum of 30 consecutive timely Gold and action
+observations does not guarantee enough clean development rows after action
+exclusions and the holdout boundary. The evaluation and prospective
 confirmation gates, holdout release and independent review remain open. The
 owner approved the numeric limits under `P3-OWNER-2026-12-06-01`.
 
@@ -205,7 +214,7 @@ command.
    command writes one file with the candidate and baseline forecasts, tied to
    the Gold event and quality run. Capture has its own schedule after validation.
 3. Run `score --manifest <later-frozen-manifest> --actions-dir <observations>`
-   once the Gold session after the last target is present. The report lists
+   once passed Gold and the action observation for the final target are present. The report lists
    missing forecasts and exclusions, scores identical rows for every method,
    and records the model, protocol, forecast and label fingerprints.
 4. Use `scripts/p3_registry.py --to paper --approval-file <approval.json>

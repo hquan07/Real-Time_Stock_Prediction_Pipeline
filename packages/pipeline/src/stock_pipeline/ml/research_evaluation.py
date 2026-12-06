@@ -49,6 +49,31 @@ def _model(name: str):
     raise ValueError(f"Unknown model: {name}")
 
 
+def _purged_fold(features: pd.DataFrame, start, end) -> tuple[pd.DataFrame, pd.DataFrame]:
+    return (
+        features.loc[(features["date"] < start) & (features["target_session"] < start)],
+        features.loc[features["date"].between(start, end)],
+    )
+
+
+def plan_verified_folds(features: pd.DataFrame, *, n_splits: int) -> list[tuple]:
+    """Choose shared date boundaries using eligible row counts only."""
+    dates = pd.DatetimeIndex(features["date"].unique()).sort_values()
+    symbols = sorted(features["ticker"].unique())
+    for test_size in range((len(dates) - 20) // n_splits, 1, -1):
+        boundaries = [(dates[test[0]], dates[test[-1]]) for _, test in
+                      TimeSeriesSplit(n_splits=n_splits, test_size=test_size).split(dates)]
+        for start, end in boundaries:
+            train, validation = _purged_fold(features, start, end)
+            train_counts = train.groupby("ticker").size().reindex(symbols, fill_value=0)
+            valid_counts = validation.groupby("ticker").size().reindex(symbols, fill_value=0)
+            if train_counts.min() < 20 or valid_counts.min() < 2:
+                break
+        else:
+            return boundaries
+    raise ValueError(f"Insufficient samples for {n_splits} purged folds with 20 train and 2 validation rows per symbol")
+
+
 def evaluate_development(
     features: pd.DataFrame, *, dataset_fingerprint: str, code_sha: str,
     holdout_first_session: str, n_splits: int = 5,
@@ -72,10 +97,13 @@ def evaluate_development(
     symbols = sorted(features["ticker"].unique())
     if len(dates) <= n_splits + 20:
         raise ValueError("Insufficient development sessions for walk-forward")
-    if features.groupby("date")["ticker"].nunique().ne(len(symbols)).any():
-        raise ValueError("Development dates are not complete across symbols")
-
-    splitter = TimeSeriesSplit(n_splits=n_splits)
+    if evaluation_type == "verified_point_in_time_development":
+        boundaries = plan_verified_folds(features, n_splits=n_splits)
+    else:
+        if features.groupby("date")["ticker"].nunique().ne(len(symbols)).any():
+            raise ValueError("Development dates are not complete across symbols")
+        boundaries = [(dates[test[0]], dates[test[-1]]) for _, test in
+                      TimeSeriesSplit(n_splits=n_splits).split(dates)]
     predictions: dict[str, dict[str, list[float]]] = defaultdict(
         lambda: defaultdict(list),
     )
@@ -84,20 +112,9 @@ def evaluate_development(
         lambda: defaultdict(list),
     )
     fold_reports = []
-    for fold_number, (train_date_idx, validation_date_idx) in enumerate(
-        splitter.split(dates), start=1,
-    ):
-        validation_start = dates[validation_date_idx[0]]
-        validation_end = dates[validation_date_idx[-1]]
+    for fold_number, (validation_start, validation_end) in enumerate(boundaries, start=1):
         # A row whose next-session label reaches validation is purged from train.
-        train = features.loc[
-            features["date"].isin(dates[train_date_idx])
-            & (features["target_session"] < validation_start)
-        ]
-        validation = features.loc[
-            (features["date"] >= validation_start)
-            & (features["date"] <= validation_end)
-        ]
+        train, validation = _purged_fold(features, validation_start, validation_end)
         if train.empty or validation.empty or train["target_session"].max() >= validation_start:
             raise ValueError("Walk-forward label embargo failed")
         fold_report = {
