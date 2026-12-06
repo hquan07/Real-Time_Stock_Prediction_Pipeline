@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../config/api';
+import OperationsStatus from './OperationsStatus';
 
 const states = {
   ok: { label: 'Operational', color: '#6ee7b7' },
@@ -25,7 +26,7 @@ function validateResponse(response) {
   return report;
 }
 
-export default function SystemStatusTab() {
+export default function SystemStatusTab({ session }) {
   const [requestVersion, setRequestVersion] = useState(0);
   const [result, setResult] = useState({ status: 'loading' });
 
@@ -87,6 +88,7 @@ export default function SystemStatusTab() {
         })}
       </dl>
       <p className="ops-scope">Kafka, Spark, EOD freshness and model readiness require separate checks.</p>
+      {session?.scopes.includes('ops:read') && <OperationsStatus key={session.user_id} />}
     </section>
   );
 }

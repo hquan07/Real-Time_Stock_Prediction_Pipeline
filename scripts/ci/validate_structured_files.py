@@ -18,6 +18,7 @@ def main() -> None:
     yaml_paths = [
         ROOT / "docker-compose.yml",
         ROOT / "infrastructure/compose/pilot.yml",
+        ROOT / "infrastructure/compose/p5-test.yml",
         ROOT / ".pre-commit-config.yaml",
         ROOT / ".github/workflows/p0-quality.yml",
     ]

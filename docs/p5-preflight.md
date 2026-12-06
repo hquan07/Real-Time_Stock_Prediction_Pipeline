@@ -2,8 +2,9 @@
 
 Ngày 2026-12-06. Nhánh `upr/p5-preflight` bắt đầu từ `origin/main`
 tại `21f89c55` để chuẩn bị dashboard và vận hành song song với P3–P4.
-Nhánh triển khai pilot `upr/p5-pilot-operations` sẽ dùng baseline đã tích hợp
-P2–P4 như [roadmap](upgrade-roadmap.md) quy định.
+Nhánh `upr/p5-pilot-operations` đã tích hợp baseline P2 trên main; phần độc
+lập triển khai song song theo yêu cầu owner. Kích hoạt model/paper vẫn cần
+baseline P3–P4 được nghiệm thu. Xem [kết quả P5](p5-implementation.md).
 
 ## Lát triển khai đầu tiên
 

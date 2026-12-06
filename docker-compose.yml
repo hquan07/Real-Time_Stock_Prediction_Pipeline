@@ -468,6 +468,7 @@ services:
   # Dashboard Backend (FastAPI)
   # ---------------------------
   dashboard-backend:
+    user: "${P5_API_UID:-1000}:${P5_API_GID:-1000}"
     image: stock-api:${IMAGE_TAG:-dev}
     build:
       context: .
@@ -487,12 +488,16 @@ services:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - CORS_ALLOW_ORIGINS=${CORS_ALLOW_ORIGINS:-http://localhost,http://localhost:5173}
       - MODEL_REPORT_DIR=/app/artifacts/model-reports
+      - DASHBOARD_PRINCIPALS_FILE=/app/access/principals.json
+      - P5_BACKUP_STATUS_FILE=/app/ops/backup-status.json
       - PIPELINE_ENV=${PIPELINE_ENV:-dev}
     volumes:
       - ./src:/app/src
       - ./packages/pipeline/src:/app/packages/pipeline/src:ro
       - ./services/api:/app/services/api
       - ./artifacts:/app/artifacts:ro
+      - ./secrets/dashboard/identities:/app/access:ro
+      - ./backups/p5-operations:/app/ops:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -509,6 +514,52 @@ services:
   # ---------------------------
   # Dashboard Frontend (Vite/React)
   # ---------------------------
+  dashboard-backup:
+    profiles: ["p5"]
+    image: stock-backup:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backup/Dockerfile
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups/p5-operations:/out:rw
+    command: ["--directory", "/out"]
+
+  dashboard-backup-scheduler:
+    extends:
+      service: dashboard-backup
+    command: ["--directory", "/out", "--interval-hours", "12"]
+    restart: unless-stopped
+
+  dashboard-monitor:
+    profiles: ["p5"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      PIPELINE_ENV: ${PIPELINE_ENV:-dev}
+      P2_CHECKPOINT_DIR: /checkpoints/market-price-v1/${PIPELINE_ENV:-dev}
+      PYTHONPATH: /workspace/packages/pipeline/src
+    volumes:
+      - ./packages/pipeline/src:/workspace/packages/pipeline/src:ro
+      - ./scripts:/workspace/scripts:ro
+      - ./backups/p5-operations:/out:rw
+      - spark_checkpoints:/checkpoints:ro
+    entrypoint: ["python", "/workspace/scripts/p5_collect_operations.py"]
+    command: ["--directory", "/out"]
+    restart: unless-stopped
+
   dashboard-frontend:
     image: stock-web:${IMAGE_TAG:-dev}
     build:

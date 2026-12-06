@@ -13,6 +13,7 @@ PROBE_TIMEOUT_SECONDS = 1.0
 
 
 @router.get("/api/health/live")
+@router.get("/api/v1/health/live")
 @router.get("/api/health")
 @router.get("/health", include_in_schema=False)
 def liveness():
@@ -28,6 +29,7 @@ async def probe(check, expected):
 
 
 @router.get("/api/health/ready", responses={503: {"description": "PostgreSQL is unavailable"}})
+@router.get("/api/v1/health/ready", responses={503: {"description": "PostgreSQL is unavailable"}})
 async def readiness(request: Request):
     pool = getattr(request.app.state, "pool", None)
 

@@ -32,3 +32,4 @@ src/machine_learning/models/*.json
 .DS_Store
 .idea/
 .vscode/
+secrets/

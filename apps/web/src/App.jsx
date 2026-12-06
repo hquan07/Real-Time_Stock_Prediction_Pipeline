@@ -5,9 +5,12 @@ import TechnicalTab from './components/TechnicalTab';
 import PredictionsTab from './components/PredictionsTab';
 import PriceAlertsTab from './components/PriceAlertsTab';
 import SystemStatusTab from './components/SystemStatusTab';
+import AccessPanel from './components/AccessPanel';
+import useStore from './store/useStore';
 
 function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [session, setSession] = useState(null);
 
   return (
     <div style={{ padding: '24px', maxWidth: '1600px', margin: '0 auto' }}>
@@ -18,7 +21,7 @@ function App() {
             AI
           </div>
           <h1 style={{ fontSize: '24px', fontWeight: 'bold', margin: 0, background: 'linear-gradient(to right, #fff, #94a3b8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-            Real-Time Stock Prediction
+            EOD Stock Research
           </h1>
         </div>
         
@@ -80,14 +83,15 @@ function App() {
         </nav>
       </div>
 
+      <AccessPanel session={session} onSession={(value) => { useStore.getState().clearPrivateData(); setSession(value); }} />
       {/* Main Content Area */}
       <main>
         {activeTab === 'dashboard' && <DashboardTab />}
-        {activeTab === 'portfolio' && <PortfolioTab />}
+        {activeTab === 'portfolio' && (session ? <PortfolioTab key={session.user_id} /> : <p role="status">Sign in to view your portfolio.</p>)}
         {activeTab === 'technical' && <TechnicalTab />}
-        {activeTab === 'predictions' && <PredictionsTab />}
-        {activeTab === 'alerts' && <PriceAlertsTab />}
-        {activeTab === 'system-status' && <SystemStatusTab />}
+        {activeTab === 'predictions' && (session ? <PredictionsTab key={session.user_id} /> : <p role="status">Sign in to view model research.</p>)}
+        {activeTab === 'alerts' && (session ? <PriceAlertsTab key={session.user_id} /> : <p role="status">Sign in to manage your alerts.</p>)}
+        {activeTab === 'system-status' && <SystemStatusTab session={session} />}
       </main>
       <footer style={{ marginTop: '24px', color: '#fbbf24', textAlign: 'center', fontSize: '13px' }}>
         Research and paper use only — not investment advice. No automated trade execution.

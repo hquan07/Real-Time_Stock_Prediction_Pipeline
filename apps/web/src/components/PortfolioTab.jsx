@@ -12,8 +12,7 @@ const PortfolioTab = () => {
   const fetchPortfolio = () => {
     setLoading(true);
     setError(null);
-    // Assuming 'default_user' for now as per backend implementation
-    apiClient.get('/portfolio/default_user')
+    apiClient.get('/portfolio/me')
       .then(res => {
         setPortfolio(res.data?.data || []);
         setMeta(res.data?.meta || null);
@@ -32,6 +31,8 @@ const PortfolioTab = () => {
     fetchPortfolio();
   }, []);
 
+  const completeValuation = portfolio.every((position) => position.current_price !== null && !position.stale);
+
   // Calculate summary metrics
   const totalValue = portfolio.reduce((sum, pos) => sum + (pos.total_value || 0), 0);
   const totalCost = portfolio.reduce((sum, pos) => sum + (pos.total_cost || 0), 0);
@@ -42,11 +43,14 @@ const PortfolioTab = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div className="glass-card" style={{ color: '#f59e0b', fontSize: '14px' }}>
-        Local paper portfolio for research only. User authentication and trading execution are disabled.
+        Private research holdings valued from quality-approved YFinance Gold.
       </div>
       <DataProvenance meta={meta} />
+      {!loading && portfolio.length > 0 && !completeValuation && <div role="status" className="glass-card">
+        Valuation summary unavailable: at least one holding has missing or stale Gold data.
+      </div>}
       {/* Summary Cards */}
-      {!loading && !error && portfolio.length > 0 && <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
+      {!loading && !error && portfolio.length > 0 && completeValuation && <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
         <div className="glass-card" style={{ flex: 1, minWidth: '200px', display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ padding: '16px', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '12px' }}>
             <DollarSign size={24} color="#6366f1" />
@@ -103,11 +107,11 @@ const PortfolioTab = () => {
                     <td style={{ padding: '16px', fontWeight: 600 }}>{row.ticker}</td>
                     <td style={{ padding: '16px' }}>{row.quantity}</td>
                     <td style={{ padding: '16px' }}>${row.average_price.toFixed(2)}</td>
-                    <td style={{ padding: '16px' }}>${row.current_price.toFixed(2)}</td>
-                    <td style={{ padding: '16px', fontWeight: 500 }}>${row.total_value.toFixed(2)}</td>
+                    <td style={{ padding: '16px' }}>{row.current_price === null ? 'Unavailable' : `$${row.current_price.toFixed(2)}${row.stale ? ' (stale)' : ''}`}</td>
+                    <td style={{ padding: '16px', fontWeight: 500 }}>{row.total_value === null ? 'Unavailable' : `$${row.total_value.toFixed(2)}`}</td>
                     <td style={{ padding: '16px', color: isProfit ? '#10b981' : '#ef4444', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      {isProfit ? <TrendingUp size={16}/> : <TrendingDown size={16}/>}
-                      ${Math.abs(row.unrealized_pnl).toFixed(2)}
+                      {row.unrealized_pnl !== null && (isProfit ? <TrendingUp size={16}/> : <TrendingDown size={16}/>)}
+                      {row.unrealized_pnl === null ? 'Unavailable' : `${isProfit ? '+' : '-'}$${Math.abs(row.unrealized_pnl).toFixed(2)}`}
                     </td>
                   </tr>
                 );
