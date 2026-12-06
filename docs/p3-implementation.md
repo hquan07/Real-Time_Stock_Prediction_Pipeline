@@ -185,9 +185,10 @@ docker compose --env-file .env --profile p3 logs --tail 20 p3-eod-evidence
 If the collector reports a missing previous session, use the audited P2
 historical replay for that specific session, inspect its quality run, then
 retry the collector. A replayed bar cannot be promoted as timely evidence.
-Do not run the P2 EOD scheduler and the P3 collector concurrently for the
-same session. The P2 DAG is paused and Airflow is not running in the current
-project deployment.
+Since 2026-12-06, Airflow owns EOD publication. The deployed collector uses
+`--evidence-only` and returns `awaiting_gold` until Airflow's quality run passes.
+It then captures actions and freezes the daily manifest. This preserves a
+single scheduled publisher and lets the collector retry after materialization.
 
 The new frozen manifest `p3-research-manifest-20261206.json` has 2,520 rows,
 complete Gold coverage and fingerprint

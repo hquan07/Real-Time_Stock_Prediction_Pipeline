@@ -55,6 +55,21 @@ def test_existing_snapshot_must_match_gold_lineage(tmp_path):
         )
 
 
+def test_evidence_only_waits_for_airflow_without_publishing(monkeypatch, tmp_path):
+    current = date(2026, 12, 4)
+    monkeypatch.setattr(p3_collect_eod, "expected_eod_session", lambda now: current)
+    monkeypatch.setattr(p3_collect_eod, "get_ticker_list", lambda: ["AAPL"])
+
+    def gold(session, symbols):
+        if session == current:
+            raise ValueError("Incomplete Gold")
+        return {"AAPL": {}}
+
+    monkeypatch.setattr(p3_collect_eod, "approved_gold", gold)
+    monkeypatch.setattr(p3_collect_eod, "publish_latest", lambda *args: pytest.fail("collector published"))
+    assert p3_collect_eod.collect_once(tmp_path, allow_publish=False)["status"] == "awaiting_gold"
+
+
 def test_collector_waits_for_quality_before_action_capture(monkeypatch, tmp_path):
     class CollectionClock(datetime):
         @classmethod

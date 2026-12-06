@@ -75,7 +75,7 @@ def verify_existing(path: Path, session, gold: dict, cutoff: datetime) -> dict:
             "symbols": len(rows), "snapshot": str(path)}
 
 
-def collect_once(output_dir: Path) -> dict:
+def collect_once(output_dir: Path, *, allow_publish: bool = True) -> dict:
     now = datetime.now(timezone.utc)
     session = expected_eod_session(now)
     symbols = get_ticker_list()
@@ -88,6 +88,8 @@ def collect_once(output_dir: Path) -> dict:
     try:
         gold = approved_gold(session, symbols)
     except ValueError:
+        if not allow_publish:
+            return {"session": session.isoformat(), "status": "awaiting_gold", "symbols": 0}
         if snapshot.exists():
             raise ValueError("Action snapshot exists but Gold is incomplete")
         if now >= next_open_utc(session):
@@ -143,6 +145,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--manifest-dir", type=Path)
+    parser.add_argument("--evidence-only", action="store_true",
+                        help="Wait for Airflow Gold instead of publishing EOD bars")
     parser.add_argument("--loop", action="store_true")
     parser.add_argument("--interval-seconds", type=int, default=900)
     args = parser.parse_args()
@@ -150,8 +154,8 @@ def main() -> None:
         parser.error("interval-seconds must be at least 60")
     while True:
         try:
-            result = collect_once(args.output_dir)
-            if args.manifest_dir:
+            result = collect_once(args.output_dir, allow_publish=not args.evidence_only)
+            if args.manifest_dir and result["status"] != "awaiting_gold":
                 result.update(freeze_daily_manifest(
                     date.fromisoformat(result["session"]), args.manifest_dir, args.output_dir,
                 ))
