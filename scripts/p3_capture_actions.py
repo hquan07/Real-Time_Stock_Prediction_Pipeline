@@ -12,6 +12,7 @@ from pathlib import Path
 import tempfile
 
 import pandas as pd
+import exchange_calendars as xcals
 import psycopg2
 import yfinance as yf
 
@@ -20,6 +21,14 @@ from stock_pipeline.ingestion.fetcher.tickers import get_ticker_list
 from stock_pipeline.ingestion.market_price.freshness import expected_eod_session
 from stock_pipeline.ml.corporate_actions import ACTION_SCHEMA, load_owner_policy
 from stock_pipeline.ml.preflight import research_sessions
+
+
+def next_open_utc(session: date) -> datetime:
+    calendar = xcals.get_calendar("XNYS")
+    stamp = pd.Timestamp(session)
+    if not calendar.is_session(stamp):
+        raise ValueError(f"{session} is not an XNYS session")
+    return calendar.session_open(calendar.next_session(stamp)).to_pydatetime()
 
 
 def approved_gold(session: date, symbols: list[str]) -> dict[str, dict]:
@@ -90,20 +99,19 @@ def write_once(path: Path, payload: dict) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--session", type=date.fromisoformat, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    args = parser.parse_args()
+def capture_session(session: date, output_dir: Path) -> dict:
     now = datetime.now(timezone.utc)
-    research_sessions(args.session, 2)  # Reject non-XNYS sessions.
-    if args.session > expected_eod_session(now):
-        parser.error("Session is not yet completed")
+    research_sessions(session, 2)  # Reject non-XNYS sessions.
+    if session > expected_eod_session(now):
+        raise ValueError("Session is not yet completed")
+    cutoff = next_open_utc(session)
+    if now >= cutoff:
+        raise ValueError("Action observation is past the next XNYS open")
     symbols = get_ticker_list()
-    gold = approved_gold(args.session, symbols)
+    gold = approved_gold(session, symbols)
     rows = []
     for symbol in symbols:
-        action = provider_action(symbol, args.session)
+        action = provider_action(symbol, session)
         if any(not isclose(
             action[column], gold[symbol][column], rel_tol=1e-6, abs_tol=1e-8,
         ) for column in ("open", "high", "low", "close")) or (
@@ -116,20 +124,32 @@ def main() -> None:
             "dividend": action["dividend"], "split_ratio": action["split_ratio"],
             "bar_match_verified": True,
         })
-    observed_at = datetime.now(timezone.utc).isoformat()
+    observed_at = datetime.now(timezone.utc)
+    if observed_at >= cutoff:
+        raise ValueError("Action observation crossed the next XNYS open")
     policy = load_owner_policy()
-    destination = args.output_dir / f"{args.session.isoformat()}.json"
+    destination = output_dir / f"{session.isoformat()}.json"
     write_once(destination, {
         "schema": ACTION_SCHEMA, "policy_version": policy["version"],
-        "session": args.session.isoformat(), "observed_at": observed_at,
+        "session": session.isoformat(), "observed_at": observed_at.isoformat(),
         "source": "yfinance", "source_library_version": yf.__version__,
         "rows": rows,
     })
-    print(json.dumps({
-        "path": str(destination), "session": args.session.isoformat(),
+    return {
+        "path": str(destination), "session": session.isoformat(),
         "symbols": len(rows), "observed_at": observed_at,
         "action_symbols": sum(bool(row["dividend"] or row["split_ratio"]) for row in rows),
-    }, sort_keys=True))
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--session", type=date.fromisoformat, required=True)
+    parser.add_argument("--output-dir", type=Path, required=True)
+    args = parser.parse_args()
+    result = capture_session(args.session, args.output_dir)
+    print(json.dumps({**result, "observed_at": result["observed_at"].isoformat()},
+                     sort_keys=True))
 
 
 if __name__ == "__main__":

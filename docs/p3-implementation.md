@@ -1,6 +1,6 @@
 # P3 implementation — research candidates and promotion boundary
 
-Updated: 2026-12-02. Branch: `upr/p3-ml-validation`, stacked on
+Updated: 2026-12-06. Branch: `upr/p3-ml-validation`, stacked on
 `upr/p3-preflight` while PR #7 is open.
 
 ## Scope and data boundary
@@ -128,9 +128,69 @@ quality run and ten Gold rows. It was published after the next open and cannot
 count as point-in-time evidence. The P2 Spark image now packages the Gold job;
 the project Spark and monitor containers were healthy after its deployment.
 Future sessions still need a timely publisher plus action capture before each
-next open. These operations are currently manual; no 30-session new window
-exists yet. Five folds also need enough earlier verified training rows;
+next open. The P3 collector described below now runs for future sessions;
+no 30-session new window exists yet. Five folds also need enough earlier verified training rows;
 30 eligible sessions are a minimum gate, not a guarantee that each fold fits.
+
+## Recovery and prospective collection, 2026-12-06
+
+The project monitor reported `eod_session_stale`: Gold ended at 2026-12-01
+while 2026-12-04 was expected. An initial direct publication of 2026-12-04
+was rejected for all ten symbols with `missing_bars`; its failed quality run
+and ten DLQ records remain as audit evidence. An audited historical replay of
+2026-12-02 and 2026-12-03 passed quality (20/20), followed by a new
+2026-12-04 run that passed (10/10). Gold then held 10 symbols on each of
+2026-12-01 through 2026-12-04, with no missing sessions in the newly frozen
+252-session manifest. The project monitor had no active alerts, zero lag and
+zero pending DLQ records after recovery. The replayed sessions remain late;
+their retrieval/quality timestamps have not been changed.
+
+The create-only action observation for 2026-12-04 was frozen at
+2026-12-06 02:29 UTC, before the next XNYS open. It matched all ten passed
+Gold bars and reported zero action symbols. The original P3 evidence directory
+also holds a copy of this file; it must be retained with the database and
+future observations. The earlier 2026-12-01 observation does not bridge the
+missing 2026-12-02/03 action evidence.
+
+`scripts/p3_collect_eod.py` now checks that the previous XNYS Gold session
+has a complete passed universe before publishing the latest completed session.
+It waits for the current quality run, verifies Gold, then calls the action
+capture before the next open. A rerun validates an existing immutable action
+file against Gold lineage. `p3_capture_actions.py` itself rejects a late
+observation, including a fetch that crosses the next-open cutoff. The
+`p3-eod-evidence` Compose service polls this workflow every 15 minutes under
+the optional `p3` profile. It was started for the existing project on
+2026-12-06 and its first cycle returned `already_captured` for 2026-12-04.
+The service currently mounts this P3 worktree's source and ignored evidence
+directory. Keep that worktree until the branch is integrated and the service
+is restarted from the canonical checkout with the evidence directory copied.
+
+After integration, start only the collector service against the existing
+project network (do not remove orphan containers):
+
+```bash
+docker compose --env-file .env --profile p3 up -d --no-deps p3-eod-evidence
+docker compose --env-file .env --profile p3 logs --tail 20 p3-eod-evidence
+```
+
+If the collector reports a missing previous session, use the audited P2
+historical replay for that specific session, inspect its quality run, then
+retry the collector. A replayed bar cannot be promoted as timely evidence.
+Do not run the P2 EOD scheduler and the P3 collector concurrently for the
+same session. The P2 DAG is paused and Airflow is not running in the current
+project deployment.
+
+The new frozen manifest `p3-research-manifest-20261206.json` has 2,520 rows,
+complete Gold coverage and fingerprint
+`0344177b9815bdb3b21d416e4b8bd310026d4ee4c6cd42c32dacc53813707a2e`.
+Its read-only gate audit, with the available action observations, still returns
+`NO_POINT_IN_TIME_WINDOW` and `NO_VERIFIED_CORPORATE_ACTION_WINDOW`.
+No symbol has a contiguous eligible suffix yet. Action eligibility also
+requires ten prior observed sessions and two later sessions for target checks;
+the approved 30 eligible sessions will therefore take more than 30 fresh
+collection days from this starting point. The evaluation and prospective
+confirmation gates, owner numeric limits, holdout release and independent
+review remain open. No champion or P3 release acceptance is claimed.
 
 ## Candidate training and inference
 
