@@ -27,7 +27,7 @@ def main() -> None:
             os.environ["POSTGRES_DB"] = database
             os.environ["P1_TEST_DATABASE"] = database
             applied = apply_migrations()
-            assert len(applied) == 3, applied
+            assert len(applied) == 4, applied
             check_storage()
         finally:
             os.environ["POSTGRES_DB"] = original.database

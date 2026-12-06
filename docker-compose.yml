@@ -216,6 +216,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       KAFKA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      MARKET_PRICE_RUN_TIMEOUT_SECONDS: ${MARKET_PRICE_RUN_TIMEOUT_SECONDS:-3600}
     depends_on:
       postgres:
         condition: service_healthy

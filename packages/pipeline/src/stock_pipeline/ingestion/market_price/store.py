@@ -120,8 +120,6 @@ class MarketPriceStore:
                 run = cursor.fetchone()
                 if run is None:
                     raise ValueError("run_id reused with a different expected_records")
-                if run[4] != "running":
-                    raise ValueError("run_id already finalized; use a new ID for replay")
                 cursor.execute(
                     """INSERT INTO public.market_price_bronze
                        (kafka_topic, kafka_partition, kafka_offset, payload,
@@ -136,6 +134,33 @@ class MarketPriceStore:
                 if row is None:
                     return "offset_duplicate"
                 bronze_id = row[0]
+
+                if run[4] != "running":
+                    # A delayed Kafka record must not stall this partition or
+                    # reopen a quality decision. Retain its bytes and DLQ it.
+                    cursor.execute(
+                        """INSERT INTO public.data_quality_results
+                           (run_id, bronze_id, check_code, passed)
+                           VALUES (%s, %s, 'run_finalized', false)""",
+                        (run_id, bronze_id),
+                    )
+                    cursor.execute(
+                        """INSERT INTO public.market_price_quarantine
+                           (bronze_id, reason_codes)
+                           VALUES (%s, ARRAY['run_finalized']::text[])""",
+                        (bronze_id,),
+                    )
+                    dlq_payload = json.dumps({
+                        "run_id": run_id, "reason_codes": ["run_finalized"],
+                        "raw_payload_base64": base64.b64encode(payload).decode("ascii"),
+                    }, separators=(",", ":")).encode("utf-8")
+                    cursor.execute(
+                        """INSERT INTO public.market_price_outbox
+                           (bronze_id, topic, message_key, payload)
+                           VALUES (%s, %s, %s, %s)""",
+                        (bronze_id, DLQ_TOPIC, b"unknown", psycopg2.Binary(dlq_payload)),
+                    )
+                    return "run_finalized"
 
                 event = None
                 failures: list[str] = []
@@ -251,6 +276,7 @@ class MarketPriceStore:
                        SET processed_records = %s, accepted_records = %s,
                            rejected_records = %s, duplicate_records = %s,
                            status = %s,
+                           last_activity_at = CURRENT_TIMESTAMP,
                            finished_at = CASE WHEN %s = 'running' THEN NULL
                                               ELSE CURRENT_TIMESTAMP END
                        WHERE run_id = %s""",
@@ -285,6 +311,25 @@ class MarketPriceStore:
                         (VALIDATED_TOPIC, run_id),
                     )
                 return result
+
+    def expire_incomplete_runs(self, timeout_seconds: int) -> list[str]:
+        """Fail idle partial runs; a fresh run ID is required for replay."""
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        with closing(self.connect()) as connection, connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """UPDATE public.data_quality_runs
+                       SET status = 'failed', finished_at = CURRENT_TIMESTAMP,
+                           failure_reason = 'incomplete_timeout'
+                       WHERE status = 'running'
+                         AND processed_records < expected_records
+                         AND last_activity_at < CURRENT_TIMESTAMP
+                             - make_interval(secs => %s)
+                       RETURNING run_id""",
+                    (timeout_seconds,),
+                )
+                return [row[0] for row in cursor.fetchall()]
 
     def unsent_count(self) -> int:
         with closing(self.connect()) as connection, connection:
