@@ -5,6 +5,7 @@ from loguru import logger
 
 from contextlib import asynccontextmanager
 import asyncio
+from api.health import router as health_router
 from api.routes import router
 from api.ws import router as ws_router, consume_kafka
 from core.database import get_db_pool
@@ -51,11 +52,7 @@ app.add_middleware(
 
 app.include_router(router, prefix="/api")
 app.include_router(ws_router, prefix="/api/ws")
-
-@app.get("/api/health")
-@app.get("/health", include_in_schema=False)
-def health_check():
-    return {"status": "ok", "message": "FastAPI is running"}
+app.include_router(health_router)
 
 if __name__ == "__main__":
     import uvicorn

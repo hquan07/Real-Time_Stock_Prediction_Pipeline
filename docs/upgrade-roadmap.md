@@ -64,6 +64,7 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
 | P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau P1; chỉ ghép P2 khi cần runtime | Walk-forward, baseline, lineage và promotion gate đạt |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
+| P5 Preflight | `upr/p5-preflight` | Stack độc lập trên baseline hiện tại để chuẩn bị song song | Hợp đồng health, dashboard vận hành và danh sách điều kiện pilot có bằng chứng. Xem [P5 preflight](p5-preflight.md). |
 | P5 Product & observability | `upr/p5-pilot-operations` | `main` sau P2–P4 | UAT, monitoring, backup/restore và pilot go/no-go đạt |
 
 Mỗi branch pha phải có: issue/decision record liên kết, checklist phạm vi, test evidence và rollback commit. Khi cần sửa khẩn cấp sau merge, dùng `upr/fix-<muc-tieu>` từ `main`, không mở lại branch pha đã merge.

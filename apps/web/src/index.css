@@ -42,6 +42,62 @@ body {
   padding: 20px;
 }
 
-.xyflow__controls {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3) !important;
+.ops-nav, .ops-refresh {
+  color: #cbd5e1;
+  background: transparent;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+
+.ops-refresh {
+  border-color: var(--card-border);
+}
+
+.ops-nav[aria-current], .ops-refresh:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.2);
+  color: #c7d2fe;
+}
+
+.ops-nav:focus-visible, .ops-refresh:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+.ops-refresh:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ops-summary {
+  margin-top: 12px;
+}
+
+.ops-scope {
+  color: var(--text-secondary);
+}
+
+.ops-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.ops-check {
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.ops-check dd {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.ops-check dd span {
+  color: var(--text-secondary);
 }
