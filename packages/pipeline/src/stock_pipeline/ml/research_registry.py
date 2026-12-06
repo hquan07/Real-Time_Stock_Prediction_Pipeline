@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,7 @@ import pandas
 import sklearn
 
 from stock_pipeline.ml.research_dataset import FEATURE_COLUMNS, FEATURE_CONTRACT_VERSION
+from stock_pipeline.ml.research_evaluation import BASELINE_NAMES
 from stock_pipeline.ml.corporate_actions import load_owner_policy
 
 
@@ -61,6 +63,59 @@ def _window_verified(audit: dict, *, ready_key: str, suffix_key: str,
         "required_contiguous_sessions", 0
     ) >= minimum and set(per_symbol) == set(symbols) and all(
         item.get(suffix_key, 0) >= minimum for item in per_symbol.values()
+    )
+
+
+def _prospective_passed(metadata: dict, policy: dict, report: dict) -> bool:
+    limits = policy["prospective"]
+    ratio = limits.get("max_rmse_ratio")
+    if limits["numeric_rmse_limit_approved"] is not True or type(ratio) not in (int, float) or not 0 < ratio <= 1:
+        return False
+    if report.get("schema") != "p3-prospective-report-v1" or (
+        report.get("model_version") != metadata["version"]
+        or report.get("training_manifest_sha256") != metadata["dataset_fingerprint_sha256"]
+        or report.get("policy_decision_id") != policy["decision_id"]
+        or report.get("missing_predictions") != []
+    ):
+        return False
+    window = report["window"]
+    sessions = [slot["target_session"] for slot in window]
+    minimum = limits["minimum_new_labeled_target_sessions"]
+    if (len(sessions) != minimum or sessions != sorted(set(sessions))
+            or report.get("scored_target_sessions") != sessions
+            or set(report["forecast_sha256_by_session"]) != {slot["feature_session"] for slot in window}):
+        return False
+    frozen = datetime.fromisoformat(report["protocol_frozen_at"])
+    now = datetime.now(timezone.utc)
+    if frozen.utcoffset() is None or frozen <= datetime.fromisoformat(metadata["created_at"]) or not all(
+        frozen < datetime.fromisoformat(slot["target_open"]) < now for slot in window
+    ):
+        return False
+    metrics = report["metrics"]
+    scores = [metrics[name]["rmse"] for name in ("candidate", *BASELINE_NAMES)]
+    return all(type(score) in (int, float) and isfinite(score) and score >= 0 for score in scores) and (
+        scores[0] < ratio * min(scores[1:])
+    )
+
+
+def _review_passed(metadata: dict, policy: dict, approval: dict, history: list[dict]) -> bool:
+    release = policy.get("holdout_release", {})
+    review = approval.get("evidence", {}).get("model_risk_review", {})
+    reviewer = release.get("independent_reviewer")
+    earlier_approvers = {entry["approval"]["approver"].strip().casefold() for entry in history}
+    return bool(
+        policy["monitoring_alert_limits_approved"] is True
+        and policy["holdout_release_approved"] is True
+        and release.get("decision_id")
+        and release.get("model_version") == metadata["version"]
+        and release.get("holdout_manifest_sha256") == metadata["dataset_fingerprint_sha256"]
+        and reviewer and reviewer == approval["approver"]
+        and reviewer.strip().casefold() not in earlier_approvers
+        and review.get("holdout_release_decision_id") == release["decision_id"]
+        and review.get("model_version") == metadata["version"]
+        and review.get("holdout_manifest_sha256") == metadata["dataset_fingerprint_sha256"]
+        and re.fullmatch(r"[0-9a-f]{64}", review.get("review_report_sha256", ""))
+        and review.get("outcome") == "pass"
     )
 
 
@@ -241,15 +296,12 @@ class ResearchRegistry:
                 )
             ):
                 raise ValueError("Development performance or data approval gate failed")
-        if target == "paper" and (
-            not load_owner_policy()["prospective"]["numeric_rmse_limit_approved"]
-            or evidence.get("prospective_confirmation_passed") is not True
+        if target == "paper" and not _prospective_passed(
+            metadata, load_owner_policy(), evidence.get("prospective_report", {}),
         ):
             raise ValueError("Prospective confirmation gate failed")
-        if target == "champion" and (
-            not load_owner_policy()["monitoring_alert_limits_approved"]
-            or not load_owner_policy()["holdout_release_approved"]
-            or evidence.get("model_risk_review_passed") is not True
+        if target == "champion" and not _review_passed(
+            metadata, load_owner_policy(), approval, status["history"],
         ):
             raise ValueError("Model risk review gate failed")
         if target == "archived" and self.champion_version(optional=True) == version:
@@ -279,6 +331,10 @@ class ResearchRegistry:
         metadata, status, _ = self.inspect(version)
         if status["state"] != "champion" or symbol not in metadata["files"]:
             raise ValueError("No approved champion for symbol")
+        return self.load_model(version, symbol, metadata), metadata
+
+    def load_model(self, version: str, symbol: str, metadata: dict):
+        """Read a model from a bundle already checked by inspect()."""
         expected = metadata["runtime"]
         actual = {
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
@@ -286,10 +342,9 @@ class ResearchRegistry:
             "scikit_learn": sklearn.__version__, "joblib": joblib.__version__,
         }
         if expected != actual:
-            raise ValueError("Champion runtime differs from its locked training runtime")
+            raise ValueError("Model runtime differs from its locked training runtime")
         # joblib uses pickle: only owner-controlled local bundles checked above.
-        model = joblib.load(self._directory(version) / metadata["files"][symbol]["file"])
-        return model, metadata
+        return joblib.load(self._directory(version) / metadata["files"][symbol]["file"])
 
     def rollback_champion(self, approval: dict) -> str:
         if not approval.get("approver") or not approval.get("decision_id"):

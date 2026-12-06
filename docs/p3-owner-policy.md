@@ -58,3 +58,21 @@ results.
 
 Until the remaining fields have an approved record and new prospective data exists,
 the correct P3 outcome is **no champion**.
+
+## Proposed decisions for prospective confirmation and monitoring
+
+These values are proposed for owner review. The active policy still records
+these decisions as pending.
+
+| Item | Proposal | Measurement |
+| --- | --- | --- |
+| Prospective RMSE | Candidate RMSE must be strictly below `1.00 ×` the lowest baseline RMSE. | All three development baselines scored on the same eligible symbol and target rows from the 30 registered XNYS sessions. Every forecast must be captured before its target opens. |
+| Feature missingness | Maximum `0.00` per feature. | Missing or nonfinite values among the observed Gold feature rows. |
+| Feature drift | Alert when per-feature PSI exceeds `0.25`. | Compare with the candidate's development reference. An unavailable PSI is reported separately. Revisit the proposed value using the first prospective evidence before approving it. |
+| Model age | Alert after `60` calendar days. | Time from candidate creation to the observed snapshot. |
+| Holdout release | Keep sealed until the owner records the specific model version and original holdout manifest fingerprint and names the independent reviewer. | Reviewer checks the frozen protocol, results, exclusions, and release decision before promotion. |
+
+The prospective relative RMSE rule allows the limit to follow the observed
+volatility of the registered window. The selected baseline and candidate share
+the same rows. A missed forecast or a target session with no eligible labeled
+rows leaves the 30-session confirmation incomplete.

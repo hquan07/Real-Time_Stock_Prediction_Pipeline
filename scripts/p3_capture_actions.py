@@ -72,8 +72,10 @@ def provider_action(symbol: str, session: date) -> dict:
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one action-aware YFinance bar for {symbol}")
     bar = matches[0]
-    dividend = float(bar.get("Dividends", 0))
-    split = float(bar.get("Stock Splits", 0))
+    if not {"Dividends", "Stock Splits"}.issubset(bar.index):
+        raise ValueError(f"YFinance action fields are missing for {symbol}")
+    dividend = float(bar["Dividends"])
+    split = float(bar["Stock Splits"])
     if not isfinite(dividend) or not isfinite(split) or dividend < 0 or split < 0:
         raise ValueError(f"Invalid YFinance corporate action for {symbol}")
     return {

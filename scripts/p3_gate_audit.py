@@ -38,7 +38,9 @@ def main() -> int:
     audit["corporate_action_audit"] = action_audit
     if not action_audit["action_window_ready"]:
         blockers.append("NO_VERIFIED_CORPORATE_ACTION_WINDOW")
-    if args.evaluation:
+    if not args.evaluation:
+        blockers.append("NO_VERIFIED_DEVELOPMENT_EVALUATION")
+    else:
         evaluation = json.loads(args.evaluation.read_text(encoding="utf-8"))
         if evaluation["dataset_fingerprint_sha256"] != report["fingerprint_sha256"]:
             raise ValueError("Evaluation and Gold manifest fingerprints differ")
@@ -59,6 +61,11 @@ def main() -> int:
         ):
             blockers.append("NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS")
     audit["owner_policy_decision_id"] = policy["decision_id"]
+    audit["owner_decisions_pending"] = [name for name, approved in (
+        ("prospective_rmse_limit", policy["prospective"]["numeric_rmse_limit_approved"]),
+        ("monitoring_alert_limits", policy["monitoring_alert_limits_approved"]),
+        ("holdout_release_and_independent_reviewer", policy["holdout_release_approved"]),
+    ) if approved is not True]
     audit["blockers"] = blockers
     print(json.dumps(audit, sort_keys=True, indent=2))
     return 0 if not blockers else 2

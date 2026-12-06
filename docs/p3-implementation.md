@@ -192,6 +192,38 @@ collection days from this starting point. The evaluation and prospective
 confirmation gates, owner numeric limits, holdout release and independent
 review remain open. No champion or P3 release acceptance is claimed.
 
+## Prospective confirmation workflow
+
+Use `scripts/p3_prospective.py` in the P3 ML image after a candidate reaches
+`validated`. Pass `--registry`, `--version` and a new `--directory` to each
+command.
+
+1. Run `freeze` to write `protocol.json`. It binds the checked candidate bundle
+   to the next 30 XNYS target sessions.
+2. Run `capture --session YYYY-MM-DD --manifest <frozen-eod-manifest>` after
+   quality passes for each feature session and before the target opens. The
+   command writes one file with the candidate and baseline forecasts, tied to
+   the Gold event and quality run. Capture has its own schedule after validation.
+3. Run `score --manifest <later-frozen-manifest> --actions-dir <observations>`
+   once the Gold session after the last target is present. The report lists
+   missing forecasts and exclusions, scores identical rows for every method,
+   and records the model, protocol, forecast and label fingerprints.
+4. Use `scripts/p3_registry.py --to paper --approval-file <approval.json>
+   --prospective-report <directory/report.json>` once the owner has approved
+   the RMSE limit. The CLI verifies the local evidence file hashes and the
+   registry checks the candidate, session count, and measured RMSE.
+5. After the owner records the holdout release and monitoring limits, the
+   designated independent reviewer can use `--to champion --approval-file
+   <review-approval.json> --review-report <review-artifact>`. The release and
+   review records must name the same model and original manifest. The reviewer
+   must differ from the approvers of prior promotion steps.
+
+Keep the protocol and forecasts in owner-controlled storage. Create-only applies
+to the commands, and artifact hashes support review of the archived files.
+The running Compose collector gathers Gold and corporate actions. A real
+forecast capture begins once there is an eligible validated candidate. The
+current holdout remains sealed.
+
 ## Candidate training and inference
 
 The legacy `run_train.py` path is retired and fails closed. Its old 80/20 split,
