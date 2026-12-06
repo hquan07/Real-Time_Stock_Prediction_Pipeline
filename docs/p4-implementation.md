@@ -95,6 +95,18 @@ NO-GO and its exact dependencies.
 
 ## Next implementation and release work
 
+The cost-sensitivity runner also reports marked equity for each session,
+maximum drawdown, total return, zero-risk-free Sharpe, annualized volatility
+and paid commissions. It compares the strategy with cash and an explicit
+frictionless buy-and-hold price reference beginning at the first eligible
+open. A paired circular five-session block bootstrap describes mean daily
+log excess return with a fixed seed. Windows shorter than ten observations
+report insufficient samples and omit the interval.
+The reference does not include an investable benchmark's approved friction
+and corporate-action accounting. Benchmark approval remains pending in the
+owner record. These metrics are available for fixture and research evaluation
+while the prospective data and paper window accrue.
+
 1. Resolve the open P2/P3 branch chain, then run merged CI and a Gold-to-
    forecast smoke. Continue collecting new timely, action-verified sessions
    until the approved P3 gate and prospective model criteria pass.

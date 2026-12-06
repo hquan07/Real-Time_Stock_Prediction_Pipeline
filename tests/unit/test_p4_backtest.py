@@ -9,6 +9,7 @@ import pytest
 from stock_pipeline.p4.backtest import BacktestConfig, run_research_backtest
 from stock_pipeline.p4.contracts import Decision, GoldBar, SignalState
 from stock_pipeline.p4.research_evaluation import run_approved_cost_sensitivity
+from stock_pipeline.p4.research_evaluation import evaluate_research_replay, summarize_equity
 
 
 UTC = timezone.utc
@@ -75,6 +76,54 @@ def test_next_session_fills_pay_costs_and_replay_is_deterministic():
     assert report["research_only"] is True
     assert report["performance_claim_eligible"] is False
     assert report["cost_assumptions_approved"] is False
+
+
+def test_equity_metrics_include_intraperiod_drawdown():
+    metrics = summarize_equity([Decimal(x) for x in ("100", "120", "90", "110")])
+    assert metrics["max_drawdown"] == pytest.approx(-0.25)
+    assert metrics["total_return"] == pytest.approx(0.1)
+    assert metrics["daily_return_observations"] == 3
+
+
+def test_strategy_report_keeps_costs_and_reproducible_benchmark_uncertainty():
+    bars = _bars()
+    decisions = [_decision(bars, 0, SignalState.BUY), _decision(bars, 1, SignalState.SELL)]
+    args = dict(bars=bars, decisions=decisions, config=_config(), bootstrap_samples=100)
+    report = evaluate_research_replay(**args)
+    assert report == evaluate_research_replay(**args)
+    assert report["strategy"]["total_return"] == pytest.approx(0.03816004)
+    assert report["fills"] == 2
+    assert report["benchmarks"]["cash_zero_return"]["total_return"] == 0
+    assert report["benchmarks"]["frictionless_buy_and_hold_price_reference"]["total_return"] == pytest.approx(0.1)
+    assert report["paired_block_bootstrap"]["sessions"] == len(bars)
+    assert report["paired_block_bootstrap"]["status"] == "insufficient_sessions"
+    assert report["paired_block_bootstrap"]["mean_daily_log_excess_ci_95"] is None
+    assert report["benchmark_approved"] is False
+    assert report["performance_claim_eligible"] is False
+
+
+def test_bootstrap_reports_interval_on_a_longer_marked_curve():
+    import exchange_calendars as xcals
+
+    template = _bars()[0]
+    sessions = xcals.get_calendar("XNYS").sessions_window("2026-12-01", 15)
+    bars = []
+    for index, session in enumerate(sessions):
+        shift = session.date() - template.session
+        bars.append(replace(
+            template, session=session.date(), open_at=template.open_at + shift,
+            available_at=template.available_at + shift, event_id=f"long-{index}",
+            open=100 + index, close=101 + index,
+        ))
+    report = evaluate_research_replay(
+        bars=bars, decisions=[_decision(bars, 0, SignalState.BUY)],
+        config=_config(), bootstrap_samples=100,
+    )
+    interval = report["paired_block_bootstrap"]
+    assert interval["status"] == "computed"
+    assert interval["samples"] == 100
+    low, high = interval["mean_daily_log_excess_ci_95"]
+    assert low <= high
 
 
 def test_hold_and_no_signal_never_create_fills():
