@@ -127,8 +127,8 @@ then use the existing audited CSV replay or the manual EOD backfill DAG.
   Thanksgiving holiday run, then succeeded on all four tasks for the November
   27 session. The manual backfill DAG also succeeded for the same explicit
   session. Three direct task reruns all returned `already_approved` and
-  published zero new bars. A live scheduler firing on a future session has
-  not yet been observed.
+  published zero new bars. A live scheduler was subsequently activated on
+  2026-12-06 as recorded below.
 - A fixture CSV for January 3, 2024 published ten symbols through Kafka and
   the P1 worker. The first quality run passed with nine accepted and one
   existing duplicate; Spark inserted nine rows. Two more full-session replays
@@ -151,3 +151,27 @@ not replace the live checkpoint or run a second Spark consumer from the
 restored pair. Pilot RPO/RTO, automated backup cadence, external alert
 delivery and managed Spark operation remain P5 release work. P2 is ready for
 code review as an EOD research implementation, not a pilot release.
+
+## Scheduler activation on 2026-12-06
+
+The project database was dumped before Airflow metadata initialization.
+The scheduler runs from this P2 checkout with its persistent log volume.
+Only `eod_research_ingestion` is unpaused. Both legacy DAGs and the manual
+backfill DAG remain paused. A scheduler heartbeat health check is configured.
+
+Airflow created `scheduled__2026-12-04T01:00:00+00:00` without a manual trigger.
+It ran from 05:56:03 to 05:56:09 UTC on 2026-12-06, with all four tasks
+successful. Its interval ends at 01:00 UTC on 2026-12-05, targeting the
+2026-12-04 EOD session. The task found the ten-symbol Gold session already
+approved and published zero additional rows, then verified quality and
+materialization. This proves scheduler execution and idempotent reruns.
+The next normal schedule is 2026-12-08 01:00 UTC for the 2026-12-07 session.
+Fresh provider delivery on that future run still requires observation.
+
+The P3 collector has an explicit `--evidence-only` deployment mode.
+Airflow owns EOD publication, while the collector waits for passed Gold,
+captures corporate actions, and freezes the daily manifest. Its retry loop
+handles the delay between the scheduled task and completed Gold.
+Keep the P2 and P3 checkouts while their services mount the source. Preserve
+the project database dump, checkpoint and ignored P3 evidence before moving
+the deployment to an integrated checkout.

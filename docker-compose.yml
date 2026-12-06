@@ -109,6 +109,12 @@ services:
       airflow-init:
         condition: service_completed_successfully
     command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname $${HOSTNAME}"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 60s
     restart: always
     environment:
       <<: *airflow-env
