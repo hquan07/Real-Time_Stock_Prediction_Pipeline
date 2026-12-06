@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_PASSWORD: p5-test-only-placeholder
+      POSTGRES_DB: p5_test
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "p5_test"]
+      interval: 1s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+  dashboard-backend:
+    image: stock-api:${IMAGE_TAG:-p5}
+    user: "${P5_TEST_UID:-1000}:${P5_TEST_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_DB: p5_test
+      POSTGRES_PASSWORD: p5-test-only-placeholder
+      REDIS_HOST: redis
+      DASHBOARD_PRINCIPALS_FILE: /access/principals.json
+      P5_TEST_TOKENS_FILE: /access/tokens.json
+      P5_BACKUP_STATUS_FILE: /backup/backup-status.json
+      TICKERS: P5TEST
+    volumes:
+      - ${P5_TEST_DIR:?set temporary test directory}/access:/access:ro
+      - ${P5_TEST_DIR:?set temporary test directory}/backup:/backup:ro
+      - ../../scripts:/workspace/scripts:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health',timeout=2)"]
+      interval: 1s
+      retries: 30
+  web:
+    image: stock-web:${IMAGE_TAG:-p5}
+    ports:
+      - "127.0.0.1::8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 1s
+      retries: 30
+  backup:
+    image: stock-backup:${IMAGE_TAG:-p5}
+    user: "${P5_TEST_UID:-1000}:${P5_TEST_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_DB: p5_test
+      POSTGRES_PASSWORD: p5-test-only-placeholder
+    volumes:
+      - ${P5_TEST_DIR:?set temporary test directory}/backup:/out:rw
+    command: ["--directory", "/out"]

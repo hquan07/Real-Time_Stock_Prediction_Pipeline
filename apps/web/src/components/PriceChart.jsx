@@ -23,7 +23,7 @@ const PriceChart = ({ data, ticker }) => {
   ];
 
   // Add Moving Averages if they exist
-  if (data[0].ma20) {
+  if (data.some((row) => row.ma20 !== null && row.ma20 !== undefined)) {
     traces.push({
       x: dates, y: data.map(d => d.ma20),
       type: 'scatter', mode: 'lines',
@@ -32,7 +32,7 @@ const PriceChart = ({ data, ticker }) => {
     });
   }
   
-  if (data[0].bb_upper && data[0].bb_lower) {
+  if (data.some((row) => row.bb_upper !== null && row.bb_upper !== undefined && row.bb_lower !== null && row.bb_lower !== undefined)) {
     traces.push({
       x: dates, y: data.map(d => d.bb_upper),
       type: 'scatter', mode: 'lines',

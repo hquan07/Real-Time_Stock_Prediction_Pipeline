@@ -8,6 +8,7 @@
 **/node_modules
 **/dist
 backups
+secrets
 data
 models
 artifacts

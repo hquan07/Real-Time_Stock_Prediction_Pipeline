@@ -36,7 +36,7 @@ Mục tiêu là chuyển dự án từ một MVP phục vụ học tập/demo th
 | 4. Signal, risk & backtest | Tuần 9–10 | Pha 3 | Signal có rule rõ, chi phí giao dịch, benchmark và paper-trading |
 | 5. Product & observability | Tuần 11–12 | Pha 2–4 | Dashboard dùng dữ liệu thật, alerting, runbook và UAT pilot |
 
-Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Không bắt đầu pha kế tiếp khi gate của pha trước chưa đạt.
+Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Có thể chuẩn bị các phần độc lập song song theo quyết định owner; không mở tính năng phụ thuộc hoặc nghiệm thu pilot khi gate trước chưa đạt.
 
 Chi tiết thực thi và các điều kiện còn chặn P0 được ghi tại [preflight README](preflight/README.md).
 
@@ -73,7 +73,7 @@ preflight merge vào `main`.
 
 ### Quy ước branch theo pha
 
-Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
+Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu thuộc phạm vi PR đạt. PR chuẩn bị song song phải ghi rõ giới hạn và giữ gate phụ thuộc đóng; merge mã kỹ thuật không đồng nghĩa nghiệm thu pilot. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
 
 | Pha | Branch chính | Điểm bắt đầu | Điều kiện merge |
 | --- | --- | --- | --- |
@@ -83,9 +83,20 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
 | P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau P1; chỉ ghép P2 khi cần runtime | Walk-forward, baseline, lineage và promotion gate đạt |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
-| P5 Product & observability | `upr/p5-pilot-operations` | `main` sau P2–P4 | UAT, monitoring, backup/restore và pilot go/no-go đạt |
+| P5 Preflight | `upr/p5-preflight` | Stack độc lập trên baseline hiện tại để chuẩn bị song song | Hợp đồng health, dashboard vận hành và danh sách điều kiện pilot có bằng chứng. Xem [P5 preflight](p5-preflight.md). |
+| P5 Product & observability | `upr/p5-pilot-operations` | Preflight + `main` sau P2; owner yêu cầu triển khai song song P3–P4 | Mã kỹ thuật qua CI/review; pilot chỉ đóng sau tích hợp P3–P4, UAT và go/no-go |
 
 Mỗi branch pha phải có: issue/decision record liên kết, checklist phạm vi, test evidence và rollback commit. Khi cần sửa khẩn cấp sau merge, dùng `upr/fix-<muc-tieu>` từ `main`, không mở lại branch pha đã merge.
+
+**P5 triển khai 2026-12-06:** API có phiên bản/phân quyền, alert PostgreSQL
+và worker EOD, dashboard freshness, monitoring và backup/restore đã có
+bằng chứng local. Xem [P5 implementation](p5-implementation.md) và
+[runbook](p5-operations.md). Forecast/signal vẫn bị chặn; nghiệm thu pilot
+còn phụ thuộc P3/P4, reviewer, UAT và DR toàn hệ thống.
+
+**Sau P5:** không có P6 bắt buộc trong roadmap này. Tiếp tục đóng gate
+P3/P4 còn mở, tích hợp và nghiệm thu pilot, sau đó chuyển sang vận hành/bảo
+trì. Provider trả phí, scale hoặc broker thuộc phạm vi mới cần review riêng.
 
 ---
 

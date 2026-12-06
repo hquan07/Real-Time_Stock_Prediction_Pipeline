@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { apiClient } from '../config/api';
+import { apiClient, getAccessEpoch } from '../config/api';
 
 const messageFrom = (error, fallback) => error?.response?.data?.detail || fallback;
 
@@ -23,6 +23,7 @@ const useStore = create((set) => ({
 
     setSelectedTicker: (ticker) => set({ selectedTicker: ticker }),
     setHistoricalPeriod: (period) => set({ historicalPeriod: period }),
+    clearPrivateData: () => set({ predictionsData: { historical: [], future: [] }, featureImportance: [], mlMeta: null, mlError: null }),
 
     fetchTickers: async () => {
         set({ isLoadingTickers: true, tickersError: null });
@@ -66,12 +67,14 @@ const useStore = create((set) => ({
 
     fetchMLData: async (ticker) => {
         if (!ticker) return;
+        const accessEpoch = getAccessEpoch();
         set({ isLoadingML: true, mlError: null });
         try {
             const [predictionResponse, importanceResponse] = await Promise.all([
                 apiClient.get(`/predictions/${ticker}`, { params: { model: 'random_forest' } }),
                 apiClient.get(`/feature-importance/${ticker}`),
             ]);
+            if (accessEpoch !== getAccessEpoch()) return;
             set({
                 predictionsData: predictionResponse.data?.data || { historical: [], future: [] },
                 featureImportance: importanceResponse.data?.data || [],
@@ -79,6 +82,7 @@ const useStore = create((set) => ({
                 isLoadingML: false,
             });
         } catch (error) {
+            if (accessEpoch !== getAccessEpoch()) return;
             set({
                 predictionsData: { historical: [], future: [] },
                 featureImportance: [],

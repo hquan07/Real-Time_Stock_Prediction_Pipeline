@@ -9,22 +9,22 @@ def calculate_indicators(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     
     # Moving Averages
-    df['ma5'] = df['close'].rolling(window=5, min_periods=1).mean()
-    df['ma20'] = df['close'].rolling(window=20, min_periods=1).mean()
-    df['ma50'] = df['close'].rolling(window=50, min_periods=1).mean()
+    df['ma5'] = df['close'].rolling(window=5, min_periods=5).mean()
+    df['ma20'] = df['close'].rolling(window=20, min_periods=20).mean()
+    df['ma50'] = df['close'].rolling(window=50, min_periods=50).mean()
     
     # RSI
     delta = df['close'].diff()
-    gain = (delta.where(delta > 0, 0)).rolling(window=14, min_periods=1).mean()
-    loss = (-delta.where(delta < 0, 0)).rolling(window=14, min_periods=1).mean()
+    gain = delta.clip(lower=0).rolling(window=14, min_periods=14).mean()
+    loss = (-delta.clip(upper=0)).rolling(window=14, min_periods=14).mean()
     rs = gain / loss
     df['rsi'] = 100 - (100 / (1 + rs))
     
     # MACD
-    exp1 = df['close'].ewm(span=12, adjust=False).mean()
-    exp2 = df['close'].ewm(span=26, adjust=False).mean()
+    exp1 = df['close'].ewm(span=12, adjust=False, min_periods=12).mean()
+    exp2 = df['close'].ewm(span=26, adjust=False, min_periods=26).mean()
     df['macd'] = exp1 - exp2
-    df['macd_signal'] = df['macd'].ewm(span=9, adjust=False).mean()
+    df['macd_signal'] = df['macd'].ewm(span=9, adjust=False, min_periods=9).mean()
     df['macd_hist'] = df['macd'] - df['macd_signal']
     
     # Bollinger Bands
@@ -53,24 +53,14 @@ async def fetch_stock_data(pool, ticker: str, period: str = "3mo") -> pd.DataFra
                    g.as_of_time AS available_at, 'gold'::text AS data_tier
             FROM public.market_price_gold_bars g
             JOIN public.market_price_silver s USING (event_id)
-            WHERE g.symbol = $1 AND g.source = 'yfinance'
-              AND g.event_time_utc >= $2
+            JOIN public.data_quality_runs q ON q.run_id=g.quality_run_id
+            WHERE g.symbol = $1 AND g.source = 'yfinance' AND g.interval='1d' AND q.status='passed'
+              AND q.finished_at <= CURRENT_TIMESTAMP AND g.as_of_time <= CURRENT_TIMESTAMP
+              AND g.event_time_utc >= $2 AND g.event_time_utc <= CURRENT_TIMESTAMP
             ORDER BY g.event_time_utc ASC
-        """
-        legacy_query = """
-            SELECT event_date AS date, event_time, open, high, low, close, volume,
-                   source, interval, exchange_timezone, schema_version,
-                   NULL::timestamptz AS ingested_at,
-                   NULL::timestamptz AS available_at,
-                   'legacy'::text AS data_tier
-            FROM public.stock_prices_stream
-            WHERE ticker = $1 AND event_date >= $2
-            ORDER BY event_time ASC
         """
         async with pool.acquire() as conn:
             records = await conn.fetch(gold_query, ticker, start_date)
-            if not records:
-                records = await conn.fetch(legacy_query, ticker, start_date.date())
             
         if records:
             df = pd.DataFrame([dict(r) for r in records])
@@ -80,5 +70,6 @@ async def fetch_stock_data(pool, ticker: str, period: str = "3mo") -> pd.DataFra
             return df
     except Exception as e:
         logger.error(f"PostgreSQL async fetch failed: {e}")
+        raise
     
     return pd.DataFrame()

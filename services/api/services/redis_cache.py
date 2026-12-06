@@ -6,7 +6,8 @@ from stock_pipeline.config.settings import RedisSettings
 settings = RedisSettings.from_env()
 
 # Initialize Redis client
-redis_client = redis.Redis(host=settings.host, port=settings.port, decode_responses=True)
+redis_client = redis.Redis(host=settings.host, port=settings.port, decode_responses=True,
+                           socket_connect_timeout=1, socket_timeout=1)
 
 async def get_cached_data(key: str):
     """Retrieve JSON data from Redis cache."""
