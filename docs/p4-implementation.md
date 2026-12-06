@@ -51,7 +51,7 @@ equal P4 release acceptance.
   approved production value.
 - `stock_pipeline.p4.paper_rehearsal` runs the same `decide` function used by
   research replay through that risk gate, then serializes decision and risk
-  events. `0004_p4_rehearsal_ledger.sql` and
+  events. `0006_p4_rehearsal_ledger.sql` and
   `stock_pipeline.p4.rehearsal_ledger` provide separate create-only runs and
   ordered, idempotent, hash-chained events. The schema accepts only
   research-only rehearsal events; no broker order or published-signal type
