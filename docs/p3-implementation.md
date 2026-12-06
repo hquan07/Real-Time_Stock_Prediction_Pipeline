@@ -59,6 +59,42 @@ docker run --rm --user "$(id -u):$(id -g)" --entrypoint python3 \
 The report write is create-only. A rerun needs a new output name. Source data,
 registry and holdout are not mutated by the evaluation command.
 
+### Historical rehearsal while new sessions accrue
+
+Use the latest frozen Gold research manifest to exercise the complete feature,
+five-fold model and gate-audit path now. Keep the historical evidence directory
+read-only and write rehearsal reports to a separate ignored directory. For
+example, when the P3 collector still holds the evidence in its original worktree:
+
+```bash
+P3_EVIDENCE_DIR=/absolute/path/to/p3-acceptance/backups
+test -z "$(git status --porcelain)"
+mkdir -p backups/p3-historical-tests
+docker build -t stock-p3-ml:dev -f infrastructure/docker/ml-p3/Dockerfile .
+docker run --rm --user "$(id -u):$(id -g)" --entrypoint python \
+  -v "$PWD:/workspace:ro" \
+  -v "$P3_EVIDENCE_DIR:/evidence:ro" \
+  -v "$PWD/backups:/out:rw" \
+  -w /workspace -e PYTHONPATH=/workspace/packages/pipeline/src:/workspace \
+  stock-p3-ml:dev scripts/p3_historical_rehearsal.py \
+  --manifest /evidence/p3-research-manifest-20261206.json \
+  --actions-dir /evidence/p3-actions \
+  --output-root /out/p3-historical-tests \
+  --code-sha "$(git rev-parse HEAD)"
+```
+
+Each run creates a new directory with `evaluation.json`, `gate-audit.json` and
+`summary.json`. A successful rehearsal means the research pipeline ran and the
+holdout stayed sealed; its audit is **expected to exit 2** because a
+retrospective evaluation cannot satisfy the verified-development gate. The
+summary explicitly marks both 30-session windows as **not credited**. Historical
+sessions may be used for engineering tests, baseline comparison and diagnosis,
+but neither retrieval timestamps nor action observations may be backdated to
+make them count as timely evidence. Keep the Airflow EOD publisher and P3
+collector running independently for new XNYS sessions; the collector's daily
+manifests and action snapshots remain the source for the later `--verified-only`
+evaluation and separate prospective confirmation.
+
 `scripts/p3_gate_audit.py` compares each Gold row's quality-approved
 availability with 09:30 New York time on its next observed XNYS session. It
 does not read return labels. Run it with the frozen manifest and a development

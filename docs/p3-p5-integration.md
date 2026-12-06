@@ -29,6 +29,14 @@ It is an integration candidate, **not** a phase acceptance or pilot release.
 
 Thirty new XNYS observations and 12 weeks of paper activity are elapsed-time
 conditions. A backfill, synthetic fixture or branch merge cannot satisfy them.
+The separate historical rehearsal now runs the frozen 2026-12-04 Gold snapshot
+through feature generation, five-fold development evaluation and a read-only
+gate audit. It produced 2,110 development feature rows, kept the holdout sealed
+and correctly rejected retrospective results as verified P3 evidence. Both
+current models beat the best baseline in 0/5 folds. Its create-only reports
+live under ignored `backups/p3-historical-tests/`; new Gold and action evidence
+continues in the existing P3 collector, at 1/30 contiguous sessions on
+2026-12-06. See [historical rehearsal](p3-implementation.md#historical-rehearsal-while-new-sessions-accrue).
 If the current model still fails the baseline gate after eligible data accrue,
 train a new candidate under a frozen protocol; do not relax the approved
 threshold by editing a report. The collector must continue capturing source
