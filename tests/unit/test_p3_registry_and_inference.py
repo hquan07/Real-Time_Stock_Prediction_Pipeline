@@ -134,6 +134,7 @@ def _confirmation(registry, version):
         "schema": "p3-prospective-report-v1", "model_version": version,
         "training_manifest_sha256": metadata["dataset_fingerprint_sha256"],
         "policy_decision_id": load_owner_policy()["decision_id"], "missing_predictions": [],
+        "thresholds_decision_id": load_owner_policy()["thresholds_approval"]["decision_id"],
         "window": window, "protocol_frozen_at": frozen.isoformat(),
         "scored_target_sessions": [slot["target_session"] for slot in window],
         "forecast_sha256_by_session": {slot["feature_session"]: "d" * 64 for slot in window},
@@ -143,6 +144,9 @@ def _confirmation(registry, version):
 
 
 def test_pending_owner_limits_block_paper_and_champion(tmp_path, monkeypatch):
+    policy = load_owner_policy()
+    policy["prospective"]["numeric_rmse_limit_approved"] = False
+    monkeypatch.setattr("stock_pipeline.ml.research_registry.load_owner_policy", lambda: policy)
     registry = ResearchRegistry(tmp_path / "registry")
     version = _candidate(registry, point_in_time=True)
     registry.attach_tracking(version, "c" * 32)
@@ -151,7 +155,7 @@ def test_pending_owner_limits_block_paper_and_champion(tmp_path, monkeypatch):
         quality_thresholds_approved=True,
     ))
     with pytest.raises(ValueError, match="Prospective"):
-        registry.transition(version, "paper", _approval(prospective_confirmation_passed=True))
+        registry.transition(version, "paper", _approval(prospective_report=_confirmation(registry, version)))
     assert registry.inspect(version)[1]["state"] == "validated"
     assert registry.champion_version(optional=True) is None
 

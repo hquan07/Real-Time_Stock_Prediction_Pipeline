@@ -61,6 +61,7 @@ def main() -> int:
         ):
             blockers.append("NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS")
     audit["owner_policy_decision_id"] = policy["decision_id"]
+    audit["thresholds_decision_id"] = policy.get("thresholds_approval", {}).get("decision_id")
     audit["owner_decisions_pending"] = [name for name, approved in (
         ("prospective_rmse_limit", policy["prospective"]["numeric_rmse_limit_approved"]),
         ("monitoring_alert_limits", policy["monitoring_alert_limits_approved"]),

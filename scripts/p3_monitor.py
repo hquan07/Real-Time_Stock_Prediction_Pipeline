@@ -75,6 +75,7 @@ def main() -> int:
         "reference_snapshot_at": reference_report["snapshot_at"],
         "observed_snapshot_at": observed_report["snapshot_at"],
         "alert_thresholds_approved": approved,
+        "thresholds_decision_id": policy.get("thresholds_approval", {}).get("decision_id"),
         "alerts": alerts,
     })
     write_report(args.report, result)

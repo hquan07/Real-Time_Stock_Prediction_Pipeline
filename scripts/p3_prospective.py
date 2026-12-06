@@ -62,6 +62,7 @@ def freeze_window(path: Path, metadata: dict, policy: dict, now: datetime) -> No
     write_report(path, {
         "schema": "p3-prospective-window-v1", "candidate": _binding(metadata),
         "policy_decision_id": policy["decision_id"], "frozen_at": now.isoformat(),
+        "thresholds_decision_id": policy["thresholds_approval"]["decision_id"],
         "window": _window(now, policy["prospective"]["minimum_new_labeled_target_sessions"]),
     })
 
@@ -184,6 +185,7 @@ def score(args, metadata: dict, protocol: dict, digest: str) -> dict:
         "training_manifest_sha256": metadata["dataset_fingerprint_sha256"],
         "protocol_sha256": digest, "protocol_frozen_at": protocol["frozen_at"],
         "window": window, "policy_decision_id": protocol["policy_decision_id"],
+        "thresholds_decision_id": protocol["thresholds_decision_id"],
         "scored_target_sessions": scored_dates, "metrics": metrics,
         "missing_predictions": missing_predictions, "excluded_rows": exclusions,
         "forecast_sha256_by_session": forecast_digests,
@@ -206,6 +208,8 @@ def main() -> None:
     if status["state"] != "validated":
         parser.error("Prospective confirmation requires a validated candidate")
     policy = load_owner_policy()
+    if not policy["prospective"]["numeric_rmse_limit_approved"]:
+        parser.error("Prospective thresholds require an owner decision before freeze")
     path = args.directory / "protocol.json"
     if args.command == "freeze":
         freeze_window(path, metadata, policy, datetime.now(timezone.utc))
@@ -217,6 +221,7 @@ def main() -> None:
     protocol, digest = _read(path)
     if protocol["schema"] != "p3-prospective-window-v1" or protocol["candidate"] != _binding(metadata) or (
         protocol["policy_decision_id"] != policy["decision_id"]
+        or protocol["thresholds_decision_id"] != policy["thresholds_approval"]["decision_id"]
     ) or protocol["window"] != _window(_time(protocol["frozen_at"]),
                                      policy["prospective"]["minimum_new_labeled_target_sessions"]):
         raise ValueError("Confirmation protocol differs from the candidate or the approved window")

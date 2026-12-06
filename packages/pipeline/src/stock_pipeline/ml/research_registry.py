@@ -75,6 +75,7 @@ def _prospective_passed(metadata: dict, policy: dict, report: dict) -> bool:
         report.get("model_version") != metadata["version"]
         or report.get("training_manifest_sha256") != metadata["dataset_fingerprint_sha256"]
         or report.get("policy_decision_id") != policy["decision_id"]
+        or report.get("thresholds_decision_id") != policy.get("thresholds_approval", {}).get("decision_id")
         or report.get("missing_predictions") != []
     ):
         return False

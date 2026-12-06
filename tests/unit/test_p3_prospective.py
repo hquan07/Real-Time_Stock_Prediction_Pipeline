@@ -26,7 +26,8 @@ def test_prospective_score_requires_forecasts_that_precede_the_target(monkeypatc
     assert slot["target_session"] == "2026-11-27"
     assert slot["feature_session"] == "2026-11-25"
     protocol = {"window": [slot], "frozen_at": now.isoformat(),
-                "policy_decision_id": load_owner_policy()["decision_id"]}
+                "policy_decision_id": load_owner_policy()["decision_id"],
+                "thresholds_decision_id": load_owner_policy()["thresholds_approval"]["decision_id"]}
     calendar = xcals.get_calendar("XNYS")
     first = calendar.sessions_window(slot["feature_session"], -11)[0]
     last = calendar.next_session(slot["target_session"])

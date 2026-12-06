@@ -48,7 +48,9 @@ def main() -> int:
             if any(protocol["candidate"].get(key) != metadata[key] for key in (
                 "version", "code_sha", "dataset_fingerprint_sha256", "symbols", "files",
                 "supporting_files_sha256",
-            )) or protocol["window"] != report["window"] or protocol["frozen_at"] != report["protocol_frozen_at"]:
+            )) or protocol["window"] != report["window"] or protocol["frozen_at"] != report["protocol_frozen_at"] or (
+                protocol["thresholds_decision_id"] != report["thresholds_decision_id"]
+            ):
                 raise ValueError("Prospective report differs from its protocol or candidate")
             protocols = {protocol_path: report["protocol_sha256"]}
             for slot in report["window"]:

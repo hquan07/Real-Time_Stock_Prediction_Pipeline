@@ -189,8 +189,8 @@ No symbol has a contiguous eligible suffix yet. Action eligibility also
 requires ten prior observed sessions and two later sessions for target checks;
 the approved 30 eligible sessions will therefore take more than 30 fresh
 collection days from this starting point. The evaluation and prospective
-confirmation gates, owner numeric limits, holdout release and independent
-review remain open. No champion or P3 release acceptance is claimed.
+confirmation gates, holdout release and independent review remain open. The
+owner approved the numeric limits under `P3-OWNER-2026-12-06-01`.
 
 ## Prospective confirmation workflow
 
@@ -270,10 +270,9 @@ candidate. A future transition requires a separate approval JSON file with
 approver, decision ID and gate evidence; the CLI and registry reject the
 current retrospective candidates. Promotion records are operator-supplied,
 so production identity verification and external review remain necessary.
-The `paper` transition is closed while the prospective RMSE limit is pending;
-`champion` additionally requires approved monitoring alert limits and holdout
-release. Synthetic transition tests inject an approved future policy; they
-are not release evidence.
+The `paper` transition requires a prospective report meeting the approved RMSE
+limit. `champion` additionally requires holdout release and independent review.
+Synthetic transition tests exercise the approval path with fixture evidence.
 
 P3 research inference requires an explicitly approved champion, a completed
 as-of session and availability cutoff. It reads only passed YFinance daily
@@ -307,7 +306,7 @@ prospective Gold window yet. No prospective confirmation window has accrued, the
 has not been opened, and no champion/rollback drill can be exercised on a
 genuinely eligible model. `research_diagnostics.py` can calculate feature
 missingness, population stability index and matched post-label error; live
-collection, owner-approved alert limits and response drills remain unverified.
+collection and alert response drills remain unverified.
 Project MLflow tracking and calibrated uncertainty remain unverified. Do not infer
 pilot readiness from code tests or synthetic approval fixtures. Signal publication
 remains gated by P4 risk/backtest work.
@@ -318,8 +317,10 @@ remains gated by P4 risk/backtest work.
 part of a frozen reference manifest with sessions strictly after its cutoff in
 a later manifest. It creates a report once, records both fingerprints and
 never scores holdout labels. With no new Gold sessions it exits 2 and reports
-`no_new_sessions`. PSI and missingness are descriptive until owner-approved
-alert thresholds and live collection are available.
+`no_new_sessions`. With the approved limits, it reports feature alerts and
+returns exit 2 when any limit is exceeded or a required metric is unavailable.
+Use `--registry` and `--version` together to check age against a verified model
+bundle and enforce a match with its training manifest.
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -332,7 +333,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 The approved core corporate-action handling and numerical gates are in
 [P3 owner policy](p3-owner-policy.md). Its core research gates were approved
-on 2026-12-02; prospective RMSE and monitoring alert limits remain unapproved;
-the current Gold contract does not retain split/dividend observations. No
-champion can be justified until that evidence, prospective confirmation and a
-candidate outperforming the development baseline exist.
+on 2026-12-02. The owner approved prospective RMSE and monitoring limits on
+2026-12-06. The Gold contract uses a separate split/dividend evidence file.
+Champion approval still requires the prospective report, a candidate that
+outperforms the development baselines, holdout release and independent review.
