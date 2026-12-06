@@ -174,7 +174,52 @@ def main() -> None:
             cursor.execute("""SELECT status, duplicate_records FROM public.data_quality_runs
                               WHERE run_id = 'p1-test-universe-replay'""")
             assert cursor.fetchone() == ("passed", 10)
-    print("P1 storage drill passed: 24-hour EOD universe replay deduplicated, lineage stable, failed-run recovery promoted, invalid runs blocked")
+
+    # A partial producer delivery must expire without Gold; delayed records
+    # retain Bronze evidence and reach DLQ instead of stalling the consumer.
+    assert store.process(_event(12, symbol="INTC", source="fixture"),
+                         topic=RAW_TOPIC, partition=0, offset=40,
+                         run_id="p2-test-partial", expected_records=2,
+                         allow_historical=True) == "accepted"
+    with psycopg2.connect(**settings.connect_kwargs()) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""UPDATE public.data_quality_runs
+                              SET last_activity_at = CURRENT_TIMESTAMP - interval '2 hours'
+                              WHERE run_id = 'p2-test-partial'""")
+    assert store.expire_incomplete_runs(3600) == ["p2-test-partial"]
+    assert store.process(_event(16, symbol="INTC", source="fixture"),
+                         topic=RAW_TOPIC, partition=0, offset=41,
+                         run_id="p2-test-partial", expected_records=2,
+                         allow_historical=True) == "run_finalized"
+    with psycopg2.connect(**settings.connect_kwargs()) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT status, failure_reason, processed_records
+                              FROM public.data_quality_runs WHERE run_id = 'p2-test-partial'""")
+            assert cursor.fetchone() == ("failed", "incomplete_timeout", 1)
+            cursor.execute("""SELECT count(*) FROM public.market_price_gold_bars
+                              WHERE symbol = 'INTC' AND source = 'fixture'""")
+            assert cursor.fetchone() == (0,)
+            cursor.execute("""SELECT count(*) FROM public.market_price_outbox o
+                              JOIN public.market_price_quarantine q USING (bronze_id)
+                              WHERE o.topic = 'market_price_dlq'
+                                AND q.reason_codes = ARRAY['run_finalized']::text[]""")
+            assert cursor.fetchone() == (1,)
+
+    assert store.process(_event(12, symbol="INTC", source="fixture"),
+                         topic=RAW_TOPIC, partition=0, offset=42,
+                         run_id="p2-test-recover", expected_records=2,
+                         allow_historical=True) == "duplicate"
+    assert store.process(_event(16, symbol="INTC", source="fixture"),
+                         topic=RAW_TOPIC, partition=0, offset=43,
+                         run_id="p2-test-recover", expected_records=2,
+                         allow_historical=True) == "accepted"
+    with psycopg2.connect(**settings.connect_kwargs()) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT count(*) FROM public.market_price_gold_bars
+                              WHERE symbol = 'INTC' AND source = 'fixture'
+                                AND quality_run_id = 'p2-test-recover'""")
+            assert cursor.fetchone() == (2,)
+    print("P1/P2 preflight storage drill passed: replay, timeout, delayed-record DLQ and recovery")
 
 
 if __name__ == "__main__":

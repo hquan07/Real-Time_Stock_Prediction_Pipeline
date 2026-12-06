@@ -15,11 +15,11 @@ default_args = {
 with DAG(
     'signal_generation_dag',
     default_args=default_args,
-    description='Generate daily trading signals based on model inference and RSI',
-    schedule_interval='0 17 * * *',  # Run at 5 PM daily (after market close)
+    description='Legacy manual research signals; P2 will replace its schedule',
+    schedule=None,
     start_date=datetime(2023, 1, 1),
     catchup=False,
-    tags=['trading', 'signals', 'ml'],
+    tags=['trading', 'signals', 'legacy-manual'],
 ) as dag:
 
     generate_signals = BashOperator(

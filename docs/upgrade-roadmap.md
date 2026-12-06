@@ -50,7 +50,26 @@ gate của các pha tiếp theo.
 **P1 bắt đầu 2026-11-27:** owner chọn phạm vi EOD research với YFinance.
 Contract, quality run, Bronze/Silver/Gold, Kafka raw/validated/DLQ và cách
 vận hành được ghi tại [P1 data contract](p1-data-contract.md) trên branch
-`upr/p1-data-contract`. Gate P1 cần CI branch pass trước khi merge.
+`upr/p1-data-contract`. PR #4 đã qua CI và merge vào `main` tại `21f89c55`
+ngày 2026-11-29.
+
+**P2 preflight 2026-11-29:** branch `upr/p2-preflight` tách từ P1 khi PR #4
+chưa merge vào `main`; PR #5 hiện target `main`. Quyết định handoff
+validated-topic → Gold, xử lý run thiếu bản ghi và tắt lịch tự chạy DAG cũ
+được ghi tại [P2 preflight](p2-preflight.md). Branch P2 chính cần base `main`
+sau khi preflight này được merge.
+
+**P2 bắt đầu 2026-11-29:** consumer mới của `market_price_validated` trên
+`upr/p2-streaming` đã được tách khỏi Spark legacy; migration, Gold-gated sink,
+checkpoint, DAG EOD XNYS, monitor và bằng chứng replay/restart/restore nằm
+trong [P2 streaming](p2-streaming.md). P2 đã đạt gate triển khai **local EOD
+research**: replay một phiên 10 mã ba lần không nhân bản sink, Airflow DAG
+test qua cả lịch nghỉ và phiên hợp lệ, PostgreSQL/checkpoint snapshot đã được
+kiểm tra. Kích hoạt scheduler trên phiên mới, kiểm chứng alert ngoài Compose
+và RPO/RTO pilot vẫn là gate vận hành trước pilot, không được suy ra từ test
+local.
+Branch P2 tạm tách từ preflight khi PR #5 còn mở, và sẽ đổi base sau khi
+preflight merge vào `main`.
 
 ### Quy ước branch theo pha
 
