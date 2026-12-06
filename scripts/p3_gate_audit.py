@@ -8,7 +8,9 @@ from pathlib import Path
 
 from stock_pipeline.ml.corporate_actions import audit_action_snapshots, load_owner_policy
 from stock_pipeline.ml.point_in_time import audit_next_open_availability
-from stock_pipeline.ml.research_dataset import load_manifest
+from stock_pipeline.ml.research_dataset import build_research_features, load_manifest
+from stock_pipeline.ml.research_evaluation import plan_verified_folds
+from stock_pipeline.ml.verified_dataset import development_coverage_ready, filter_verified_development
 
 
 def main() -> int:
@@ -38,7 +40,26 @@ def main() -> int:
     audit["corporate_action_audit"] = action_audit
     if not action_audit["action_window_ready"]:
         blockers.append("NO_VERIFIED_CORPORATE_ACTION_WINDOW")
-    if args.evaluation:
+    features = build_research_features(frame, holdout_first_session=report["holdout_first_session"])
+    selected, coverage = filter_verified_development(
+        features, point_in_time_audit=audit, corporate_action_audit=action_audit,
+        symbols=report["symbols"],
+    )
+    audit["development_coverage"] = coverage
+    audit["planned_verified_folds"] = []
+    if development_coverage_ready(coverage, report["symbols"], args.required_sessions):
+        try:
+            planned = plan_verified_folds(selected, n_splits=policy["development"]["required_purged_folds"])
+        except ValueError as error:
+            audit["fold_planning_error"] = str(error)
+        else:
+            audit["planned_verified_folds"] = [[start.date().isoformat(), end.date().isoformat()]
+                                              for start, end in planned]
+    if not audit["planned_verified_folds"]:
+        blockers.append("INSUFFICIENT_VERIFIED_FOLD_DATA")
+    if not args.evaluation:
+        blockers.append("NO_VERIFIED_DEVELOPMENT_EVALUATION")
+    else:
         evaluation = json.loads(args.evaluation.read_text(encoding="utf-8"))
         if evaluation["dataset_fingerprint_sha256"] != report["fingerprint_sha256"]:
             raise ValueError("Evaluation and Gold manifest fingerprints differ")
@@ -48,17 +69,19 @@ def main() -> int:
         audit["development_baseline_gate"] = baseline
         if evaluation.get("evaluation_type") != "verified_point_in_time_development" or (
             evaluation.get("action_filter_applied") is not True
-        ) or evaluation.get(
-            "longest_contiguous_verified_development_sessions", 0
-        ) < policy["quality"][
-            "minimum_contiguous_point_in_time_sessions"
-        ]:
+        ) or not development_coverage_ready(evaluation, report["symbols"], args.required_sessions):
             blockers.append("NO_VERIFIED_DEVELOPMENT_EVALUATION")
         if len(evaluation.get("folds", [])) != policy["development"]["required_purged_folds"] or not any(
             item["beats_best_baseline_all_folds"] for item in baseline.values()
         ):
             blockers.append("NO_MODEL_BEATS_BASELINE_IN_ALL_FOLDS")
     audit["owner_policy_decision_id"] = policy["decision_id"]
+    audit["thresholds_decision_id"] = policy.get("thresholds_approval", {}).get("decision_id")
+    audit["owner_decisions_pending"] = [name for name, approved in (
+        ("prospective_rmse_limit", policy["prospective"]["numeric_rmse_limit_approved"]),
+        ("monitoring_alert_limits", policy["monitoring_alert_limits_approved"]),
+        ("holdout_release_and_independent_reviewer", policy["holdout_release_approved"]),
+    ) if approved is not True]
     audit["blockers"] = blockers
     print(json.dumps(audit, sort_keys=True, indent=2))
     return 0 if not blockers else 2

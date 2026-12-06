@@ -2,6 +2,7 @@
 
 import json
 
+import exchange_calendars as xcals
 import pandas as pd
 import pytest
 
@@ -9,7 +10,7 @@ from stock_pipeline.ml.corporate_actions import audit_action_snapshots
 
 
 def _fixture(tmp_path, *, action_index=None, missing_index=None):
-    dates = pd.date_range("2026-01-05", periods=20, freq="B", tz="UTC")
+    dates = xcals.get_calendar("XNYS").sessions_window("2026-01-05", 20).tz_localize("UTC")
     frame = pd.DataFrame([
         {"ticker": symbol, "date": date,
          "as_of_time": date + pd.Timedelta(hours=20),
@@ -50,12 +51,12 @@ def test_clean_action_window_needs_timely_complete_attestations(tmp_path):
     assert report["holdout_labels_scored"] is False
 
 
-def test_action_and_missing_snapshot_block_recent_window(tmp_path):
+def test_known_action_preserves_coverage_but_missing_snapshot_breaks_it(tmp_path):
     frame = _fixture(tmp_path, action_index=15)
     report = audit_action_snapshots(
         frame, directory=tmp_path, symbols=["AAA", "BBB"], required_sessions=3,
     )
-    assert report["action_window_ready"] is False
+    assert report["action_window_ready"] is True
     assert report["per_symbol"]["AAA"]["latest_contiguous_action_clean_sessions"] == 0
 
     missing = tmp_path / "other"

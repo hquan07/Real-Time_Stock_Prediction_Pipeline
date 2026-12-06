@@ -4,8 +4,9 @@ Status: **core research gates approved** by the repository owner in the
 2026-12-02 conversation, decision `P3-OWNER-2026-12-02-01`. The machine-readable
 record is [p3_owner_policy.json](../packages/pipeline/src/stock_pipeline/ml/p3_owner_policy.json).
 This decision does not open a promotion gate or authorize signal publication.
-Prospective RMSE limits, monitoring alert limits, holdout release and an
-independent model-risk review remain pending.
+The owner approved prospective RMSE and monitoring limits on 2026-12-06 under
+decision `P3-OWNER-2026-12-06-01`. Holdout release and independent review remain
+pending until there is an eligible candidate.
 
 ## Corporate actions and target definition
 
@@ -34,7 +35,7 @@ point-in-time and parity evidence.
 | Availability | At least 30 consecutive new sessions per symbol, each quality-approved before the next XNYS open. |
 | Development performance | Candidate return RMSE strictly below the best of zero-return, previous-close and moving-average baselines in each of five purged walk-forward folds. No tuning on the sealed holdout. |
 | Prospective confirmation | A candidate frozen before at least 30 later labeled target sessions; compare its errors with the same baselines and record missing predictions and excluded action windows. Do not claim success from the current backfill. |
-| Monitoring | Report feature missingness, PSI, prediction distribution and error after labels arrive. Numeric alert limits remain pending and cannot count as a release gate yet. |
+| Monitoring | Report feature missingness, PSI, model age, prediction distribution and error after labels arrive. See the approved limits below. |
 
 The 30-session windows and five-fold rule are approved minimum research gates,
 not evidence that a strategy is profitable. The current
@@ -52,9 +53,27 @@ results.
 | Corporate-action mode and exclusion window | Approved: raw prices, exclude prior target and action through next ten feature sessions |
 | Minimum Gold and point-in-time coverage | Approved: full universe, zero invalid rows, 30 contiguous new sessions |
 | Development RMSE gate | Approved: below best baseline in each of five purged folds |
-| Prospective numeric RMSE limit | Pending |
-| Missingness, drift and model-age alert limits | Pending |
+| Prospective numeric RMSE limit | Approved under `P3-OWNER-2026-12-06-01` |
+| Missingness, drift and model-age alert limits | Approved under `P3-OWNER-2026-12-06-01` |
 | Holdout release and independent reviewer | Pending |
 
 Until the remaining fields have an approved record and new prospective data exists,
 the correct P3 outcome is **no champion**.
+
+## Approved limits for prospective confirmation and monitoring
+
+The first four limits are active in the machine-readable policy. The holdout
+release procedure requires a separate decision for a specific candidate.
+
+| Item | Limit or procedure | Measurement |
+| --- | --- | --- |
+| Prospective RMSE | Candidate RMSE must be strictly below `1.00 ×` the lowest baseline RMSE. | All three development baselines scored on the same eligible symbol and target rows from the 30 registered XNYS sessions. Every forecast must be captured before its target opens. |
+| Feature missingness | Maximum `0.00` per feature. | Missing or nonfinite values among the observed Gold feature rows. |
+| Feature drift | Alert when per-feature PSI exceeds `0.25`. | Compare with the candidate's development reference. An unavailable PSI is reported separately. |
+| Model age | Alert after `60` calendar days. | Time from candidate creation to the observed snapshot. |
+| Holdout release | Keep sealed until the owner records the specific model version and original holdout manifest fingerprint and names the independent reviewer. | Reviewer checks the frozen protocol, results, exclusions, and release decision before promotion. |
+
+The prospective relative RMSE rule allows the limit to follow the observed
+volatility of the registered window. The selected baseline and candidate share
+the same rows. A missed forecast or a target session with no eligible labeled
+rows leaves the 30-session confirmation incomplete.

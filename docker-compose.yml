@@ -225,6 +225,27 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  p3-eod-evidence:
+    profiles: ["p3"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P3_EVIDENCE_UID:-1000}:${P3_EVIDENCE_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./packages/pipeline/src:/app/packages/pipeline/src:ro
+      - ./backups:/out:rw
+    entrypoint: ["python", "/app/scripts/p3_collect_eod.py"]
+    command: ["--output-dir", "/out/p3-actions", "--manifest-dir", "/out/p3-daily-manifests", "--evidence-only", "--loop"]
+    restart: unless-stopped
+
   # ---------------------------
   # SPARK (MASTER + WORKER)
   # ---------------------------

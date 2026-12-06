@@ -1,6 +1,6 @@
 # P3 implementation — research candidates and promotion boundary
 
-Updated: 2026-12-02. Branch: `upr/p3-ml-validation`, stacked on
+Updated: 2026-12-06. Branch: `upr/p3-ml-validation`, stacked on
 `upr/p3-preflight` while PR #7 is open.
 
 ## Scope and data boundary
@@ -114,23 +114,125 @@ and candidate creator when using the new manifest. Add `--verified-only` to
 the evaluator and candidate creator when there are at least 30 complete
 attested development sessions before the sealed holdout. This mode keeps only
 rows whose feature Gold was available before the next open and whose action
-window is observed and clean. It drops incomplete cross-symbol dates before
-the five shared walk-forward folds; the report records the excluded row count.
+window is observed and clean. The filter retains eligible rows for unaffected
+symbols on the same date. The five shared walk-forward folds use date boundaries
+chosen from availability counts before reading losses. Each fold retains at
+least 20 purged training rows and two validation rows per symbol. The report
+records coverage per symbol and the excluded row count.
 The registry rejects the retrospective mode even if approval flags are set.
 The audit requires matched action observations for each symbol/session,
 recorded after quality-approved Gold and before the following
 open and present by manifest freeze time. It excludes the prior label and
-the action date plus ten following feature sessions. An action-free eligible
-suffix needs two later sessions to verify the next target's action observation.
-Historical action downloads remain research evidence, not point-in-time proof.
+the action date plus ten following feature sessions. A forecast row needs
+observations for its prior ten XNYS sessions through its target session.
+The coverage gate counts timely observations, including confirmed actions.
+Historical action downloads are retrospective research evidence.
 On 2026-12-01 UTC, the targeted replay of 2026-11-30 completed with a passed
 quality run and ten Gold rows. It was published after the next open and cannot
 count as point-in-time evidence. The P2 Spark image now packages the Gold job;
 the project Spark and monitor containers were healthy after its deployment.
 Future sessions still need a timely publisher plus action capture before each
-next open. These operations are currently manual; no 30-session new window
-exists yet. Five folds also need enough earlier verified training rows;
+next open. The P3 collector described below now runs for future sessions;
+no 30-session new window exists yet. Five folds also need enough earlier verified training rows;
 30 eligible sessions are a minimum gate, not a guarantee that each fold fits.
+
+## Recovery and prospective collection, 2026-12-06
+
+The project monitor reported `eod_session_stale`: Gold ended at 2026-12-01
+while 2026-12-04 was expected. An initial direct publication of 2026-12-04
+was rejected for all ten symbols with `missing_bars`; its failed quality run
+and ten DLQ records remain as audit evidence. An audited historical replay of
+2026-12-02 and 2026-12-03 passed quality (20/20), followed by a new
+2026-12-04 run that passed (10/10). Gold then held 10 symbols on each of
+2026-12-01 through 2026-12-04, with no missing sessions in the newly frozen
+252-session manifest. The project monitor had no active alerts, zero lag and
+zero pending DLQ records after recovery. The replayed sessions remain late;
+their retrieval/quality timestamps have not been changed.
+
+The create-only action observation for 2026-12-04 was frozen at
+2026-12-06 02:29 UTC, before the next XNYS open. It matched all ten passed
+Gold bars and reported zero action symbols. The original P3 evidence directory
+also holds a copy of this file; it must be retained with the database and
+future observations. The earlier 2026-12-01 observation does not bridge the
+missing 2026-12-02/03 action evidence.
+
+`scripts/p3_collect_eod.py` now checks that the previous XNYS Gold session
+has a complete passed universe before publishing the latest completed session.
+It waits for the current quality run, verifies Gold, then calls the action
+capture before the next open. A rerun validates an existing immutable action
+file against Gold lineage. `p3_capture_actions.py` itself rejects a late
+observation, including a fetch that crosses the next-open cutoff. The
+`p3-eod-evidence` Compose service polls this workflow every 15 minutes under
+the optional `p3` profile. It was started for the existing project on
+2026-12-06 and its first cycle returned `already_captured` for 2026-12-04.
+The service currently mounts this P3 worktree's source and ignored evidence
+directory. Keep that worktree until the branch is integrated and the service
+is restarted from the canonical checkout with the evidence directory copied.
+The collector writes one immutable manifest per session under
+`backups/p3-daily-manifests/` after verifying its action snapshot. Each cycle
+reports the contiguous Gold and action coverage in its logs. Run
+`scripts/p3_gate_audit.py` against the latest daily manifest to see eligible
+development rows per symbol and whether five purged folds can be planned.
+
+After integration, start only the collector service against the existing
+project network (do not remove orphan containers):
+
+```bash
+docker compose --env-file .env --profile p3 up -d --no-deps p3-eod-evidence
+docker compose --env-file .env --profile p3 logs --tail 20 p3-eod-evidence
+```
+
+If the collector reports a missing previous session, use the audited P2
+historical replay for that specific session, inspect its quality run, then
+retry the collector. A replayed bar cannot be promoted as timely evidence.
+Since 2026-12-06, Airflow owns EOD publication. The deployed collector uses
+`--evidence-only` and returns `awaiting_gold` until Airflow's quality run passes.
+It then captures actions and freezes the daily manifest. This preserves a
+single scheduled publisher and lets the collector retry after materialization.
+
+The new frozen manifest `p3-research-manifest-20261206.json` has 2,520 rows,
+complete Gold coverage and fingerprint
+`0344177b9815bdb3b21d416e4b8bd310026d4ee4c6cd42c32dacc53813707a2e`.
+Its read-only gate audit, with the available action observations, still returns
+`NO_POINT_IN_TIME_WINDOW` and `NO_VERIFIED_CORPORATE_ACTION_WINDOW`.
+The audit uses actual XNYS opens, so a missing Gold date cannot extend the
+deadline or bridge a gap. The minimum of 30 consecutive timely Gold and action
+observations does not guarantee enough clean development rows after action
+exclusions and the holdout boundary. The evaluation and prospective
+confirmation gates, holdout release and independent review remain open. The
+owner approved the numeric limits under `P3-OWNER-2026-12-06-01`.
+
+## Prospective confirmation workflow
+
+Use `scripts/p3_prospective.py` in the P3 ML image after a candidate reaches
+`validated`. Pass `--registry`, `--version` and a new `--directory` to each
+command.
+
+1. Run `freeze` to write `protocol.json`. It binds the checked candidate bundle
+   to the next 30 XNYS target sessions.
+2. Run `capture --session YYYY-MM-DD --manifest <frozen-eod-manifest>` after
+   quality passes for each feature session and before the target opens. The
+   command writes one file with the candidate and baseline forecasts, tied to
+   the Gold event and quality run. Capture has its own schedule after validation.
+3. Run `score --manifest <later-frozen-manifest> --actions-dir <observations>`
+   once passed Gold and the action observation for the final target are present. The report lists
+   missing forecasts and exclusions, scores identical rows for every method,
+   and records the model, protocol, forecast and label fingerprints.
+4. Use `scripts/p3_registry.py --to paper --approval-file <approval.json>
+   --prospective-report <directory/report.json>` once the owner has approved
+   the RMSE limit. The CLI verifies the local evidence file hashes and the
+   registry checks the candidate, session count, and measured RMSE.
+5. After the owner records the holdout release and monitoring limits, the
+   designated independent reviewer can use `--to champion --approval-file
+   <review-approval.json> --review-report <review-artifact>`. The release and
+   review records must name the same model and original manifest. The reviewer
+   must differ from the approvers of prior promotion steps.
+
+Keep the protocol and forecasts in owner-controlled storage. Create-only applies
+to the commands, and artifact hashes support review of the archived files.
+The running Compose collector gathers Gold and corporate actions. A real
+forecast capture begins once there is an eligible validated candidate. The
+current holdout remains sealed.
 
 ## Candidate training and inference
 
@@ -178,10 +280,9 @@ candidate. A future transition requires a separate approval JSON file with
 approver, decision ID and gate evidence; the CLI and registry reject the
 current retrospective candidates. Promotion records are operator-supplied,
 so production identity verification and external review remain necessary.
-The `paper` transition is closed while the prospective RMSE limit is pending;
-`champion` additionally requires approved monitoring alert limits and holdout
-release. Synthetic transition tests inject an approved future policy; they
-are not release evidence.
+The `paper` transition requires a prospective report meeting the approved RMSE
+limit. `champion` additionally requires holdout release and independent review.
+Synthetic transition tests exercise the approval path with fixture evidence.
 
 P3 research inference requires an explicitly approved champion, a completed
 as-of session and availability cutoff. It reads only passed YFinance daily
@@ -215,7 +316,7 @@ prospective Gold window yet. No prospective confirmation window has accrued, the
 has not been opened, and no champion/rollback drill can be exercised on a
 genuinely eligible model. `research_diagnostics.py` can calculate feature
 missingness, population stability index and matched post-label error; live
-collection, owner-approved alert limits and response drills remain unverified.
+collection and alert response drills remain unverified.
 Project MLflow tracking and calibrated uncertainty remain unverified. Do not infer
 pilot readiness from code tests or synthetic approval fixtures. Signal publication
 remains gated by P4 risk/backtest work.
@@ -226,8 +327,10 @@ remains gated by P4 risk/backtest work.
 part of a frozen reference manifest with sessions strictly after its cutoff in
 a later manifest. It creates a report once, records both fingerprints and
 never scores holdout labels. With no new Gold sessions it exits 2 and reports
-`no_new_sessions`. PSI and missingness are descriptive until owner-approved
-alert thresholds and live collection are available.
+`no_new_sessions`. With the approved limits, it reports feature alerts and
+returns exit 2 when any limit is exceeded or a required metric is unavailable.
+Use `--registry` and `--version` together to check age against a verified model
+bundle and enforce a match with its training manifest.
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -240,7 +343,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 The approved core corporate-action handling and numerical gates are in
 [P3 owner policy](p3-owner-policy.md). Its core research gates were approved
-on 2026-12-02; prospective RMSE and monitoring alert limits remain unapproved;
-the current Gold contract does not retain split/dividend observations. No
-champion can be justified until that evidence, prospective confirmation and a
-candidate outperforming the development baseline exist.
+on 2026-12-02. The owner approved prospective RMSE and monitoring limits on
+2026-12-06. The Gold contract uses a separate split/dividend evidence file.
+Champion approval still requires the prospective report, a candidate that
+outperforms the development baselines, holdout release and independent review.

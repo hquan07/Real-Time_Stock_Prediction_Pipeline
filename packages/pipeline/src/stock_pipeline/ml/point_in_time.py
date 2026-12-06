@@ -3,6 +3,27 @@
 from __future__ import annotations
 
 import pandas as pd
+import exchange_calendars as xcals
+
+
+def xnys_timeline(dates) -> tuple[pd.DatetimeIndex, dict]:
+    dates = pd.DatetimeIndex(dates).unique().sort_values()
+    calendar = xcals.get_calendar("XNYS")
+    sessions = calendar.sessions_in_range(dates[0].date(), dates[-1].date()).tz_localize("UTC")
+    if not dates.isin(sessions).all():
+        raise ValueError("Gold contains a non-XNYS session")
+    opens = {session: calendar.session_open(calendar.next_session(session.date()))
+             for session in sessions}
+    return sessions, opens
+
+
+def contiguous_suffix(flags) -> int:
+    count = 0
+    for flag in reversed(flags):
+        if not flag:
+            break
+        count += 1
+    return count
 
 
 def audit_next_open_availability(
@@ -22,39 +43,25 @@ def audit_next_open_availability(
     ordered["quality_finished_at"] = pd.to_datetime(
         ordered["quality_finished_at"], utc=True,
     )
-    ordered["next_session"] = ordered.groupby("ticker")["date"].shift(-1)
-    comparable = ordered.loc[ordered["next_session"].notna()].copy()
-    if comparable.empty:
-        raise ValueError("No next-session boundary exists for the audit")
-    # 09:30 local NY is a conservative latest cutoff for an EOD-to-next-open
-    # forecast. This is a readiness diagnostic, not an approved live SLA.
-    comparable["next_open_utc"] = pd.to_datetime(
-        comparable["next_session"].dt.strftime("%Y-%m-%d 09:30")
-    ).dt.tz_localize("America/New_York").dt.tz_convert("UTC")
-    comparable["available_at"] = comparable[[
+    sessions, opens = xnys_timeline(ordered["date"])
+    ordered["next_open_utc"] = ordered["date"].map(opens)
+    ordered["available_at"] = ordered[[
         "as_of_time", "quality_finished_at",
-    ]].max(axis=1)
-    comparable["eligible"] = comparable["available_at"] <= comparable["next_open_utc"]
+    ]].max(axis=1, skipna=False)
+    ordered["eligible"] = ordered["available_at"] < ordered["next_open_utc"]
     per_symbol = {}
     for symbol in symbols:
-        group = comparable.loc[comparable["ticker"] == symbol]
-        eligible = group["eligible"].tolist()
-        suffix = 0
-        for value in reversed(eligible):
-            if not value:
-                break
-            suffix += 1
+        group = ordered.loc[ordered["ticker"] == symbol].set_index("date")
+        eligible = group["eligible"].reindex(sessions, fill_value=False)
         per_symbol[symbol] = {
             "comparable_sessions": int(len(group)),
             "available_before_next_open": int(sum(eligible)),
             "late_sessions": int(len(group) - sum(eligible)),
-            "latest_contiguous_eligible_sessions": suffix,
-            "eligible_feature_sessions": group.loc[group["eligible"], "date"].dt.strftime(
-                "%Y-%m-%d"
-            ).tolist(),
+            "latest_contiguous_eligible_sessions": contiguous_suffix(eligible.tolist()),
+            "eligible_feature_sessions": eligible.index[eligible].strftime("%Y-%m-%d").tolist(),
         }
     return {
-        "policy": "eod-quality-approved-before-next-xnys-open-v1",
+        "policy": "eod-quality-approved-before-next-xnys-open-v2",
         "required_contiguous_sessions": required_sessions,
         "point_in_time_window_ready": all(
             item["latest_contiguous_eligible_sessions"] >= required_sessions

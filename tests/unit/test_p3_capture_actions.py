@@ -9,7 +9,8 @@ import pytest
 from scripts.p3_capture_actions import provider_action, write_once
 
 
-def test_provider_action_uses_explicit_raw_action_aware_daily_bar(monkeypatch):
+@pytest.mark.parametrize("omit_actions", [False, True])
+def test_provider_action_uses_explicit_raw_action_aware_daily_bar(monkeypatch, omit_actions):
     calls = []
 
     class FakeTicker:
@@ -18,14 +19,19 @@ def test_provider_action_uses_explicit_raw_action_aware_daily_bar(monkeypatch):
 
         def history(self, **kwargs):
             calls.append(kwargs)
-            return pd.DataFrame(
+            bar = pd.DataFrame(
                 {"Dividends": [0.5], "Stock Splits": [0.0],
                  "Open": [100.0], "High": [102.0], "Low": [99.0],
                  "Close": [101.0], "Volume": [1000]},
                 index=pd.DatetimeIndex(["2026-12-01"], tz="America/New_York"),
             )
+            return bar.drop(columns="Stock Splits") if omit_actions else bar
 
     monkeypatch.setattr("scripts.p3_capture_actions.yf.Ticker", FakeTicker)
+    if omit_actions:
+        with pytest.raises(ValueError, match="action fields are missing"):
+            provider_action("AAA", date(2026, 12, 1))
+        return
     result = provider_action("AAA", date(2026, 12, 1))
     assert result["dividend"] == 0.5
     assert result["split_ratio"] == 0
