@@ -95,6 +95,13 @@ NO-GO and its exact dependencies.
 
 ## Next implementation and release work
 
+The [holding-accounting review](p4-holding-accounting.md) now specifies and
+exercises split quantity changes, dividend receivables and payments, fractional
+entitlement, and explicit delisting settlement. The command
+`scripts/p4_account_holding.py` writes a source-fingerprinted research report
+once. This holding reference is available for accounting review while the
+performance-grade paper account specification remains pending.
+
 The cost-sensitivity runner also reports marked equity for each session,
 maximum drawdown, total return, zero-risk-free Sharpe, annualized volatility
 and paid commissions. It compares the strategy with cash and an explicit

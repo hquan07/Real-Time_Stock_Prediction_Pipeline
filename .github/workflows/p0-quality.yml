@@ -168,6 +168,12 @@ jobs:
           --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
           stock-market-price:${{ github.sha }}
           python scripts/p3_capture_actions.py --help
+      - name: Smoke P4 holding accounting entrypoint
+        run: >-
+          docker run --rm --volume "$PWD:/workspace:ro"
+          --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
+          stock-market-price:${{ github.sha }}
+          python scripts/p4_account_holding.py --help
       - name: Verify API image excludes build tooling
         run: >-
           docker run --rm stock-api:${{ github.sha }} python -c
