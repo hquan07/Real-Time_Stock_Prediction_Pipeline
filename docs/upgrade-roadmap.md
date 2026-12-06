@@ -121,6 +121,54 @@ audit lineage/thời điểm và lọc train/evaluation theo các phiên sạch;
 Vẫn cần dữ liệu mới đủ 30 phiên liên tiếp, candidate vượt baseline và xác nhận
 prospective. P3 tiếp tục no-go.
 
+**P4 preflight 2026-12-02:** branch `upr/p4-preflight` stack trên P3 commit
+`d7014cb2` để chốt hợp đồng forecast/decision, thời điểm fill, dữ liệu
+backtest, risk và ranh giới publication. Bằng chứng và các quyết định còn chờ
+ở [P4 preflight](p4-preflight.md). Có thể thiết kế engine thuần với fixture;
+signal dựa trên model thật, đánh giá chiến lược và paper pilot vẫn no-go khi
+P3 chưa đạt gate và giả định P4 chưa được owner/reviewer phê duyệt. Phiên
+01/12 đã được publish đúng hạn, quality pass 10/10, Gold/stream mỗi bên 10
+bar và snapshot action cho đủ 10 mã; monitor hồi phục healthy. Đây mới là
+phiên đúng thời điểm đầu tiên quan sát được, còn chờ phiên kế tiếp để audit.
+
+**P4 implementation slice 2026-12-02:** `upr/p4-signal-backtest` được stack
+trên preflight PR #9 theo yêu cầu triển khai. Đã thêm contract bất biến cho
+forecast, Gold, decision; RSI/MACD trên cửa sổ Gold sạch; rule fail-closed và
+backtest nghiên cứu một mã, chỉ fill ở open phiên kế tiếp với cost/size cap
+khai báo tường minh. Chi tiết và các giới hạn ở [P4 implementation](p4-implementation.md).
+Đây là engine fixture-only; chưa có adapter Gold/model thật, ledger bền vững,
+paper mode hay publisher. Không dùng kết quả này làm performance claim hoặc
+mở gate P4 trước khi P3 và các giả định risk/cost được phê duyệt.
+
+**P4 continuation 2026-12-03:** thêm adapter chỉ đọc từ Gold/action/P3
+forecast sang contract P4, xác minh chính xác 34 phiên XNYS, thời điểm trước
+next open và lineage từng snapshot. Adapter chỉ gọi P3 inference với
+`save_predictions=False`; thiếu champion hoặc dữ liệu không hợp lệ sẽ fail
+closed. Thêm archive research tạo một lần theo run ID, replay cùng byte và
+từ chối nội dung xung đột. 25 test P4 đã pass bằng fixture; chưa có xác nhận runtime trên một
+cửa sổ Gold/action thật đủ 34 phiên và chưa mở signal/paper gate.
+
+**P4 engineering follow-up 2026-12-03:** bổ sung kiểm tra Gold/action toàn
+universe; sửa backtest dùng volume phiên đã biết thay cho volume ngày fill;
+thêm risk gate với ngưỡng tường minh, rehearsal dùng cùng rule và migration
+ledger audit chỉ nhận event `research_only`. Migration đã qua apply/rollback/
+reapply cùng replay/seal/tamper drill trên PostgreSQL tạm. 44 test P4 pass.
+Paper pilot và P4 release vẫn no-go vì P3 gate, giả định owner/reviewer và
+thời gian paper thực tế chưa đạt. Bản [đề xuất giả định P4](p4-owner-policy-proposal.md)
+đang chờ product/risk owner và reviewer quyết định; các con số trong đó chưa
+được dùng để mở runtime.
+
+**P4 owner decision 2026-12-05:** owner duyệt nguyên đề xuất giả định cho
+paper rehearsal, decision `P4-OWNER-2026-12-05-01`; cấu hình máy đọc được tại
+`packages/pipeline/src/stock_pipeline/p4/p4_owner_policy.json`. Reviewer độc
+lập, đặc tả action/delisting, P3 gate và 12 tuần paper vẫn pending; policy
+không bật publisher, broker order hay paper pilot.
+
+**P4 acceptance audit 2026-12-05:** [biên bản NO-GO](p4-acceptance-2026-12-05.md)
+ghi nhận owner đã duyệt giả định rehearsal nhưng audit manifest P3 cũ vẫn có
+4 blocker, PR P2/P3 chưa tích hợp, reviewer và 12 tuần paper chưa có bằng
+chứng. 47 test P4 pass; kiểm thử không thay thế các gate dữ liệu/thời gian.
+
 ### Quy ước branch theo pha
 
 Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu thuộc phạm vi PR đạt. PR chuẩn bị song song phải ghi rõ giới hạn và giữ gate phụ thuộc đóng; merge mã kỹ thuật không đồng nghĩa nghiệm thu pilot. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
@@ -133,6 +181,7 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
 | P3 Preflight | `upr/p3-preflight` | `main` sau P1 | Chốt hợp đồng dữ liệu/đánh giá và inventory có kết quả rõ ràng |
 | P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau khi P3 preflight merge; có thể stack trên preflight khi chờ review; chỉ ghép P2 khi cần sink | Walk-forward, baseline, lineage và promotion gate đạt |
+| P4 Preflight | `upr/p4-preflight` | Stack trên P3 PR #8 để review hợp đồng; không merge trước khi các phụ thuộc đạt | Chốt nguồn dữ liệu, time cutoff, signal/risk/backtest contract và owner decisions cần thiết |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
 | P5 Preflight | `upr/p5-preflight` | Stack độc lập trên baseline hiện tại để chuẩn bị song song | Hợp đồng health, dashboard vận hành và danh sách điều kiện pilot có bằng chứng. Xem [P5 preflight](p5-preflight.md). |
 | P5 Product & observability | `upr/p5-pilot-operations` | Preflight + `main` sau P2; owner yêu cầu triển khai song song P3–P4 | Mã kỹ thuật qua CI/review; pilot chỉ đóng sau tích hợp P3–P4, UAT và go/no-go |
