@@ -94,6 +94,15 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test-only-placeholder
         run: python scripts/ci/p1_ci_drill.py
+      - name: Verify P4 rehearsal ledger integrity
+        env:
+          PYTHONPATH: packages/pipeline/src
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: stockdb
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-placeholder
+        run: python scripts/ci/check_p4_rehearsal_ledger.py
 
   spark-runtime:
     runs-on: ubuntu-latest
@@ -159,6 +168,12 @@ jobs:
           --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
           stock-market-price:${{ github.sha }}
           python scripts/p3_capture_actions.py --help
+      - name: Smoke P4 holding accounting entrypoint
+        run: >-
+          docker run --rm --volume "$PWD:/workspace:ro"
+          --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
+          stock-market-price:${{ github.sha }}
+          python scripts/p4_account_holding.py --help
       - name: Verify API image excludes build tooling
         run: >-
           docker run --rm stock-api:${{ github.sha }} python -c
