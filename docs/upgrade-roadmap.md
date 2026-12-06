@@ -198,6 +198,11 @@ còn phụ thuộc P3/P4, reviewer, UAT và DR toàn hệ thống.
 P3/P4 còn mở, tích hợp và nghiệm thu pilot, sau đó chuyển sang vận hành/bảo
 trì. Provider trả phí, scale hoặc broker thuộc phạm vi mới cần review riêng.
 
+**Tích hợp P3–P5:** nhánh `upr/p3-p5-integration` ghép mã các pha trên một
+baseline để kiểm thử, đồng thời giữ release gates đóng. Quyết định xung đột,
+thứ tự migration và điều kiện nghiệm thu còn lại nằm trong
+[integration record](p3-p5-integration.md).
+
 ---
 
 ## 3. Pha 0 — Baseline, bảo mật và khả năng tái lập
