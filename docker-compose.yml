@@ -282,6 +282,24 @@ services:
     command: ["--status-file", "/out/p3-collection-status.json", "--state-file", "/out/p3-telegram-watchdog-state.json", "--token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}"]
     restart: unless-stopped
 
+  p3-local-backup:
+    profiles: ["p3-local-backup"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P3_EVIDENCE_UID:-1000}:${P3_EVIDENCE_GID:-1000}"
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./backups:/out:ro
+      - ${P3_LOCAL_BACKUP_DIR:-../p3-local-backups}:/backup:rw
+    entrypoint: ["python", "/app/scripts/p3_local_backup_cycle.py"]
+    command: ["--source", "/out", "--destination", "/backup", "--loop", "--interval-seconds", "3600"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p3_local_backup_cycle.py", "--source", "/out", "--destination", "/backup", "--check"]
+      interval: 5m
+      timeout: 30s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
   # ---------------------------
   # SPARK (MASTER + WORKER)
   # ---------------------------

@@ -1,5 +1,11 @@
 # P3 off-host evidence storage decision
 
+**Superseded for the current local research scope on 2026-12-07.** The owner
+chose a [same-host directory backup](p3-local-backup.md) and explicitly said
+off-host storage is not needed. The options below remain historical context
+if the scope later expands to machine-loss recovery; they are not a current
+P3/P5 gate.
+
 Status checked 2026-12-07: **no off-host backup destination is available**.
 The owner confirmed there is no second server/NAS and no external S3 account.
 No bucket, endpoint, access policy or credential has been configured. The

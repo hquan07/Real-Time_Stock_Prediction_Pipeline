@@ -222,8 +222,8 @@ expected XNYS session and points to present evidence. When Airflow Gold is
 still missing two hours after its 01:00 UTC schedule, it reports
 `p3_gold_or_action_overdue`, leaving time before the next regular XNYS open
 to investigate. A failed capture or stale collector also marks the container
-unhealthy. This is a Docker-visible alert, not yet an off-host notification;
-operators must inspect it until the P5 incident delivery channel is verified.
+unhealthy. The separate Telegram notifier now forwards collector alert changes
+and recovery; operators still inspect Docker health and the frozen evidence.
 
 After integration, start only the collector service against the existing
 project network (do not remove orphan containers):
@@ -330,14 +330,14 @@ drill exported four files through session 2026-12-04 to the original project's
 ignored `backups/p3-evidence-bundles/20261207T044831Z/` directory, verified
 them and restored them to a disposable directory. Its recorded manifest SHA-256
 is `101bb927526c146e092242829bee321855c70a427c4344f274a1e7823458c1ef`.
-This is a second copy on the **same host**;
-off-host transfer and periodic scheduling remain to be configured before it
-can serve as disaster-recovery evidence.
+This is a second copy on the **same host**. The owner later chose a scheduled
+same-host backup for the current research scope; see
+[P3 local backup](p3-local-backup.md) for the active service and restore result.
 
-### Off-host MinIO transfer and Telegram alert delivery
+### Optional S3/MinIO transfer and Telegram alert delivery
 
-The owner chose an S3-compatible MinIO on another host and Telegram on
-2026-12-07. `scripts/p3_s3_backup.py` creates a new bundle, uploads a unique
+The earlier off-host option is retained as code but is not required for the
+current local research scope. `scripts/p3_s3_backup.py` creates a new bundle, uploads a unique
 object using AWS CLI v2, checks remote size and SHA-256 metadata, downloads it,
 verifies its checksum and restores the bundle into a disposable directory.
 `scripts/p3_backup_cycle.py` records one create-only receipt per latest
@@ -357,14 +357,16 @@ python3 scripts/p3_backup_cycle.py --source backups \
 
 As of 2026-12-07 there is no second host/NAS or external S3 account, and this
 machine has no AWS CLI installation. The transfer has therefore **not** run
-against a real off-host destination. The exact decision and activation steps
-are in [off-host storage decision](p3-offhost-storage-decision.md).
+against a real off-host destination. The owner selected the same-host copy
+instead; the [earlier storage decision](p3-offhost-storage-decision.md) is
+superseded for this research scope.
 
-After the first real `off_host_restore_verified` receipt, run the same command
-on an hourly operator timer. A local mock test does not establish remote
-delivery. A missing receipt for a new complete session is an incident, not a
-reason to relabel its point-in-time evidence. For full DR, PostgreSQL,
-checkpoint, registry, model and secrets still need separate off-host copies.
+If the owner later adds off-host storage, run the command on an hourly operator
+timer after the first real `off_host_restore_verified` receipt. A local mock
+test does not establish remote delivery. A missing receipt for a new complete
+session is an incident only when this optional transfer is activated. Machine
+loss recovery would also require PostgreSQL, checkpoint, registry, model and
+secret copies outside that machine.
 
 Telegram delivery is an opt-in Compose profile. Create the bot and chat,
 place only the bot token in ignored `secrets/p3-telegram-bot-token` with mode

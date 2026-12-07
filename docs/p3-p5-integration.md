@@ -25,7 +25,7 @@ It is an integration candidate, **not** a phase acceptance or pilot release.
 | --- | --- | --- |
 | P3 | Approved numerical/action policy and fail-closed registry/inference code. The latest available gate audit reports `NO_POINT_IN_TIME_WINDOW` and `NO_VERIFIED_CORPORATE_ACTION_WINDOW`; existing Ridge and Random Forest reached 0/5 folds beating the best baseline. | Collect 30 contiguous timely Gold and action observations; evaluate a candidate above the best baseline in all five verified folds; freeze and score a separate 30-target-session prospective protocol; then obtain candidate-specific holdout release and independent review. |
 | P4 | Owner-approved rehearsal and research holding policy, deterministic fixture replay, risk gate and audit ledger. | Use an eligible P3 model and observed Gold/action/friction data; independently review accounting, benchmark and strategy threshold; exercise operator recovery; collect the approved 12-week sealed paper window and record go/no-go. |
-| P5 | Private EOD dashboard, persistent alerts, telemetry and DB restore evidence passed local and CI checks on its source branch. | Integrate and verify approved P3/P4 model, signal and paper contracts; complete owner UAT, independent review, incident delivery, full-system DR and pilot go/no-go. |
+| P5 | Private EOD dashboard, persistent alerts, telemetry and DB restore evidence passed local and CI checks on its source branch. | Integrate and verify approved P3/P4 model, signal and paper contracts; complete owner UAT, independent review, remaining incident delivery, component-level recovery within the owner-selected same-host scope and pilot go/no-go. |
 
 Thirty new XNYS observations and 12 weeks of paper activity are elapsed-time
 conditions. A backfill, synthetic fixture or branch merge cannot satisfy them.
@@ -44,7 +44,7 @@ timestamps and action evidence each session. On 2026-12-07, eleven evidence
 files were SHA-256 verified in the integration worktree, then only the P3
 collector was moved to that mount. Its Docker healthcheck now flags stale,
 failed or overdue collection; the original files remain retained in the P3
-worktree. External incident delivery still needs P5 verification.
+worktree.
 The 2026-12-07 portable evidence bundle and restore drill passed for four
 frozen files, but its second copy is still on the same host. A preregistered
 research-only Ridge shrinkage probe reached 2/5 exploratory folds below the
@@ -52,9 +52,11 @@ zero-return baseline and missed it overall; no P3 candidate was promoted.
 The [future verified candidate protocol](p3-candidate-protocol-20261207.md)
 fixes the comparison before more live data accrue. The
 [pre-gate review inventory](p3-p5-pregate-review-20261207.md) lists independent
-P4 accounting and P5 recovery evidence that can be prepared now. Off-host
-S3-compatible transfer remains blocked because no second host/NAS or external
-S3 account exists; see the [storage decision](p3-offhost-storage-decision.md).
+P4 accounting and P5 recovery evidence that can be prepared now. The owner
+changed the backup scope to [same-host P3 evidence copies](p3-local-backup.md)
+on 2026-12-07. A create-only four-file bundle and disposable restore passed;
+the hourly backup service is healthy. Host/storage-device loss remains outside
+this backup's protection and must not be reported as full DR.
 The Telegram notifier was activated on
 2026-12-07 after a single test message was acknowledged by Telegram. A
 separately approved isolated alert/recovery drill was acknowledged by Telegram

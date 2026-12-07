@@ -34,6 +34,7 @@ jobs:
           python scripts/ci/validate_structured_files.py
           python scripts/p3_backup_cycle.py --help
           python scripts/p3_s3_backup.py --help
+          python scripts/p3_local_backup_cycle.py --help
           ruff check --select E9,F63,F7,F82 packages/pipeline/src src services scripts tests orchestration
           docker compose --env-file .env.example config --quiet
       - name: Run unit tests

@@ -89,7 +89,7 @@ cùng cặp cảnh báo/phục hồi diễn tập bằng state tạm; owner xác
 hai tin diễn tập. Collector thật không đổi và vẫn healthy. Kênh này chỉ bao
 phủ collector P3; các cảnh báo P2/P5 khác vẫn
 cần kênh trực ngoài dashboard trước pilot. Xem cách bật và kiểm chứng trong
-[runbook P3](p3-implementation.md#off-host-minio-transfer-and-telegram-alert-delivery).
+[runbook P3](p3-implementation.md#optional-s3minio-transfer-and-telegram-alert-delivery).
 Kiểm tra trạng thái bằng `docker inspect
 real-time_stock_prediction_pipeline-p3-eod-evidence-1 --format
 '{{.State.Health.Status}}'` và chạy
@@ -113,17 +113,19 @@ công khai.
 `scripts/p5_backup_restore.py` giữ transaction REPEATABLE READ và exported
 snapshot khi dump, restore vào DB mới có tiền tố riêng rồi so sánh từng bảng.
 Không overwrite DB nguồn; finally chỉ drop DB restore vừa tạo. Trước diễn
-tập sự cố thật, sao chép dump sang nơi tách host và kiểm tra SHA-256; restore
-vào môi trường biệt lập, chạy migration checksum, đối chiếu report và smoke.
+tập sự cố thật, sao chép dump sang thư mục backup cục bộ đã chọn và kiểm tra
+SHA-256; restore vào môi trường biệt lập, chạy migration checksum, đối chiếu
+report và smoke. Cách này không phục hồi được khi cả máy hoặc ổ lưu trữ mất.
 Chỉ chuyển ứng dụng sang DB đã phục hồi theo change record có owner.
 
 Phạm vi kiểm chứng tự động hiện tại là PostgreSQL public tables. Chưa đo
 RTO cho cấp hạ tầng/network/secrets, chưa thay cho phục hồi checkpoint,
 model artifact và registry đồng bộ của P2–P4. Cadence 12 giờ là lịch kỹ thuật,
-không phải cam kết RPO pilot đã được ký. Owner phải chốt nơi lưu tách host,
-retention và cảnh báo dung lượng trước pilot; script không tự xóa dump cũ.
-[Kế hoạch DR toàn hệ thống và UAT](p5-full-dr-uat-plan.md) ghi thứ tự phục hồi
-và cách đo RPO/RTO; chưa có bằng chứng diễn tập đủ các thành phần.
+không phải cam kết RPO pilot đã được ký. Owner đã chọn backup cùng máy cho
+nghiên cứu; retention và cảnh báo dung lượng vẫn phải được chốt trước pilot.
+Script không tự xóa dump cũ. [Kế hoạch phục hồi và UAT](p5-full-dr-uat-plan.md)
+ghi thứ tự phục hồi và cách đo RPO/RTO trong phạm vi lỗi thành phần; chưa có
+bằng chứng diễn tập đủ các thành phần.
 
 ## Chạy lại kiểm chứng cô lập
 

@@ -51,9 +51,11 @@ Chưa tuyên bố P5 pilot accepted.** Các việc sau vẫn cần hoàn thành:
    chỉ đọc release đã được duyệt; kiểm thử model/rule version, no-signal,
    drift và ledger paper trên cùng dữ liệu thật.
 3. Owner UAT và reviewer độc lập ký nghiệm thu trên image SHA đã qua CI;
-   chọn SLO/RPO/RTO pilot dựa trên load và DR toàn bộ, không suy từ smoke này.
-4. Xác minh kênh nhận sự cố ngoài dashboard, backup tách khỏi host, phục hồi
-   DB + checkpoint + artifact/registry và secrets vào môi trường đích.
+   chọn SLO/RPO/RTO pilot trong phạm vi lỗi thành phần dựa trên load và diễn
+   tập phục hồi, không suy từ smoke này.
+4. Xác minh kênh nhận sự cố ngoài dashboard, backup cùng máy theo lựa chọn
+   owner, phục hồi DB + checkpoint + artifact/registry và secrets vào môi
+   trường biệt lập. Ghi rõ không bảo vệ được khi mất cả máy/ổ lưu trữ.
 5. Ghi quyết định go/no-go và giới hạn research/paper. Chưa mở broker/live.
 
 Runbook và cách chạy lại các phép kiểm chứng: [P5 operations](p5-operations.md).

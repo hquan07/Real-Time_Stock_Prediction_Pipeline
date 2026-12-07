@@ -18,7 +18,9 @@ The live database remained in place. PostgreSQL table statistics showed zero
 rows in the application tables at the time of the snapshot. This backup covers
 PostgreSQL only, not Kafka/Redis state or the model artifact archive below.
 Keep the dump available until P1 migrations and replay checks finish; a
-separate off-host backup/restore policy is required before pilot use.
+This was the preflight policy at the time. The owner later selected a
+[same-host P3 backup](../p3-local-backup.md) for the current local research
+scope; machine-loss recovery is explicitly outside that scope.
 
 To verify the local file again, run `sha256sum` and `pg_restore --list` against
 the path above. Restore into a disposable database first; do not restore over
