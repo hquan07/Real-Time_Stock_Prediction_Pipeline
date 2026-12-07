@@ -53,8 +53,9 @@ The [future verified candidate protocol](p3-candidate-protocol-20261207.md)
 fixes the comparison before more live data accrue. The
 [pre-gate review inventory](p3-p5-pregate-review-20261207.md) lists independent
 P4 accounting and P5 recovery evidence that can be prepared now. MinIO
-transfer and Telegram notifier code exist but have not been activated or
-verified against a real remote service.
+transfer remains unconfigured. The Telegram notifier was activated on
+2026-12-07 after a single test message was acknowledged by Telegram; its
+alert/recovery drill and recipient confirmation remain open.
 The rolling daily holdout is unsuitable as the new candidate's development
 boundary. A separate preregistered cohort starts 2026-12-07 and can first be
 frozen after the 2027-02-05 EOD, provided all 42 sessions and action evidence

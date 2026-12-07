@@ -375,9 +375,12 @@ docker compose --env-file .env --profile p3-alert logs --tail 20 p3-evidence-tel
 
 The notifier reads the collector health report every five minutes, sends an
 alert when the code set changes and a recovery message when it clears. It
-persists only delivered state and retries failed delivery. Test a real alert
-and recovery with the receiving operator before counting this as P5 incident
-delivery. The bot/chat do not exist yet, so external delivery is not active.
+persists only delivered state and retries failed delivery. On 2026-12-07 the
+bot token passed Telegram `getMe`, one chat was selected from the owner's
+`/start` message, a test `sendMessage` was acknowledged, and the notifier
+started with the collector healthy. A real or separately approved synthetic
+alert/recovery drill with recipient confirmation is still required before
+counting this as P5 incident-delivery acceptance.
 
 ## Prospective confirmation workflow
 
