@@ -280,6 +280,60 @@ holdout out of that selection. Re-evaluate against the same three baselines
 and action exclusions. If no model strictly wins every required fold, retain
 the `no champion` outcome rather than weakening the approved gate.
 
+A single exploratory nested probe now uses two purged inner folds to choose
+Ridge regularization from `1, 10, 100, 1000` and prediction shrinkage from
+`0.1, 0.25, 0.5, 1.0` inside each outer training period. It never reads the
+sealed holdout, registers a model or claims timely availability. On the frozen
+historical manifest, the probe was strictly below zero-return RMSE in **2/5**
+outer folds; overall RMSE `0.02117` was slightly above the `0.02116` baseline.
+This is still `no champion`. The already inspected historical outer folds are
+exploratory; do not repeatedly tune against them and call the result an
+untouched test. Run a fresh `--verified-only` evaluation after timely sessions
+accrue. Reproduce the research-only probe from a clean checkout:
+
+```bash
+docker build -t stock-p3-ml:dev -f infrastructure/docker/ml-p3/Dockerfile .
+docker run --rm --user "$(id -u):$(id -g)" --entrypoint python \
+  -v "$PWD:/workspace:ro" -v "$PWD/backups:/out:rw" \
+  -w /workspace -e PYTHONPATH=/workspace/packages/pipeline/src:/workspace \
+  stock-p3-ml:dev scripts/p3_nested_research_probe.py \
+  --manifest /out/p3-research-manifest-20261206.json \
+  --report /out/p3-nested-probe-20261207.json \
+  --code-sha "$(git rev-parse HEAD)"
+```
+
+The report is create-only; choose a new filename for each rerun.
+
+### P3 evidence export and restore drill
+
+`scripts/p3_evidence_backup.py` copies only frozen action snapshots, daily
+manifests and research manifests to a **new** bundle directory. It verifies
+file sizes and SHA-256 before reporting success; restore requires a new target
+and never overwrites live evidence. The mutable collection status file is not
+part of the evidence bundle. The Gold database and code revision need their
+separate P5 backup and Git records for full recovery.
+
+```bash
+python3 scripts/p3_evidence_backup.py create --source backups \
+  --bundle /path/to/separate-storage/p3-evidence-YYYYMMDD
+python3 scripts/p3_evidence_backup.py verify \
+  --bundle /path/to/separate-storage/p3-evidence-YYYYMMDD \
+  --manifest-sha256 YOUR_RECORDED_MANIFEST_SHA256
+python3 scripts/p3_evidence_backup.py restore \
+  --bundle /path/to/separate-storage/p3-evidence-YYYYMMDD \
+  --destination /tmp/p3-evidence-restore-YYYYMMDD \
+  --manifest-sha256 YOUR_RECORDED_MANIFEST_SHA256
+```
+
+Record the returned manifest SHA-256 separately from the bundle. A 2026-12-07
+drill exported four files through session 2026-12-04 to the original project's
+ignored `backups/p3-evidence-bundles/20261207T044831Z/` directory, verified
+them and restored them to a disposable directory. Its recorded manifest SHA-256
+is `101bb927526c146e092242829bee321855c70a427c4344f274a1e7823458c1ef`.
+This is a second copy on the **same host**;
+off-host transfer and periodic scheduling remain to be configured before it
+can serve as disaster-recovery evidence.
+
 ## Prospective confirmation workflow
 
 Use `scripts/p3_prospective.py` in the P3 ML image after a candidate reaches

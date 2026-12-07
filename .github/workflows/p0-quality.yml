@@ -162,6 +162,7 @@ jobs:
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_registry.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_gate_audit.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_historical_rehearsal.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_nested_research_probe.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_monitor.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_prospective.py --help
           docker run --rm stock-p3-ml:${{ github.sha }} python -m stock_pipeline.cli.inference --help

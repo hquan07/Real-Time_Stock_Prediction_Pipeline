@@ -5,8 +5,8 @@ COPY requirements-ml-p3.lock /app/requirements-ml-p3.lock
 RUN pip install --no-cache-dir -r /app/requirements-ml-p3.lock && \
     groupadd --system app && useradd --system --gid app --home-dir /nonexistent app
 COPY packages/pipeline/src /app/packages/pipeline/src
-COPY scripts/p3_research_evaluate.py scripts/p3_historical_rehearsal.py scripts/p3_create_candidates.py scripts/p3_registry.py scripts/p3_gate_audit.py scripts/p3_monitor.py scripts/p3_prospective.py /app/scripts/
-ENV PYTHONPATH=/app/packages/pipeline/src \
+COPY scripts/p3_research_evaluate.py scripts/p3_historical_rehearsal.py scripts/p3_nested_research_probe.py scripts/p3_create_candidates.py scripts/p3_registry.py scripts/p3_gate_audit.py scripts/p3_monitor.py scripts/p3_prospective.py /app/scripts/
+ENV PYTHONPATH=/app/packages/pipeline/src:/app \
     HOME=/tmp \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

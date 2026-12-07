@@ -45,6 +45,10 @@ files were SHA-256 verified in the integration worktree, then only the P3
 collector was moved to that mount. Its Docker healthcheck now flags stale,
 failed or overdue collection; the original files remain retained in the P3
 worktree. External incident delivery still needs P5 verification.
+The 2026-12-07 portable evidence bundle and restore drill passed for four
+frozen files, but its second copy is still on the same host. A preregistered
+research-only Ridge shrinkage probe reached 2/5 exploratory folds below the
+zero-return baseline and missed it overall; no P3 candidate was promoted.
 
 ## Verification and release boundary
 
