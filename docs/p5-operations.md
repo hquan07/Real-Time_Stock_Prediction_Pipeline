@@ -85,8 +85,9 @@ bằng chứng đã thông báo on-call khi toàn bộ stack chết.
 
 Collector P3 có Docker healthcheck riêng. Dịch vụ opt-in
 `p3-evidence-telegram` đã chạy từ 2026-12-07; Telegram xác nhận một tin thử
-vào chat owner, nhưng chưa diễn tập cảnh báo/phục hồi và chưa có xác nhận
-người trực nhận tin. Nó chỉ bao phủ collector P3; các cảnh báo P2/P5 khác vẫn
+cùng cặp cảnh báo/phục hồi diễn tập bằng state tạm; owner xác nhận nhận đủ
+hai tin diễn tập. Collector thật không đổi và vẫn healthy. Kênh này chỉ bao
+phủ collector P3; các cảnh báo P2/P5 khác vẫn
 cần kênh trực ngoài dashboard trước pilot. Xem cách bật và kiểm chứng trong
 [runbook P3](p3-implementation.md#off-host-minio-transfer-and-telegram-alert-delivery).
 Kiểm tra trạng thái bằng `docker inspect

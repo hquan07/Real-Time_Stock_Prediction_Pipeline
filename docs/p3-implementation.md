@@ -378,9 +378,12 @@ alert when the code set changes and a recovery message when it clears. It
 persists only delivered state and retries failed delivery. On 2026-12-07 the
 bot token passed Telegram `getMe`, one chat was selected from the owner's
 `/start` message, a test `sendMessage` was acknowledged, and the notifier
-started with the collector healthy. A real or separately approved synthetic
-alert/recovery drill with recipient confirmation is still required before
-counting this as P5 incident-delivery acceptance.
+started with the collector healthy. With explicit owner approval, an isolated
+state under the notifier container's `/tmp` sent one synthetic alert and one
+recovery message; both were acknowledged by Telegram and the owner confirmed
+receipt of both. The real collector stayed healthy at 1/30 and its status was
+not modified. This verifies external delivery for the P3 collector; broader
+P2/P5 incident routing and on-call ownership remain separate pilot gates.
 
 ## Prospective confirmation workflow
 

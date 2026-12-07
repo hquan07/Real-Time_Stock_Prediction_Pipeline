@@ -54,8 +54,10 @@ fixes the comparison before more live data accrue. The
 [pre-gate review inventory](p3-p5-pregate-review-20261207.md) lists independent
 P4 accounting and P5 recovery evidence that can be prepared now. MinIO
 transfer remains unconfigured. The Telegram notifier was activated on
-2026-12-07 after a single test message was acknowledged by Telegram; its
-alert/recovery drill and recipient confirmation remain open.
+2026-12-07 after a single test message was acknowledged by Telegram. A
+separately approved isolated alert/recovery drill was acknowledged by Telegram
+and the owner confirmed both messages. Only P3 collector incidents use this
+channel; P2/P5 routing remains open.
 The rolling daily holdout is unsuitable as the new candidate's development
 boundary. A separate preregistered cohort starts 2026-12-07 and can first be
 frozen after the 2027-02-05 EOD, provided all 42 sessions and action evidence
