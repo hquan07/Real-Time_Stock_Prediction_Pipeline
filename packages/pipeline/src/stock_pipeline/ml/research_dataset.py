@@ -19,6 +19,7 @@ FEATURE_COLUMNS = (
 )
 FEATURE_CONTRACT_VERSION = "p3-price-only-features-v1"
 MANIFEST_POLICY = "p3-price-only-retrospective-v1"
+FUTURE_MANIFEST_POLICY = "p3-price-only-future-development-v1"
 FEATURE_CONTRACT_PATH = Path(__file__).with_name("research_feature_contract.json")
 
 
@@ -35,8 +36,19 @@ def load_manifest(path: Path) -> tuple[dict, pd.DataFrame]:
     """Reject changed, incomplete or mixed-source snapshots before training."""
     payload = json.loads(path.read_text(encoding="utf-8"))
     report, rows = payload["report"], payload["rows"]
-    if payload.get("policy") != MANIFEST_POLICY:
+    if payload.get("policy") not in {MANIFEST_POLICY, FUTURE_MANIFEST_POLICY}:
         raise ValueError("Unknown research manifest policy")
+    if payload["policy"] == FUTURE_MANIFEST_POLICY:
+        protocol = json.loads(Path(__file__).with_name(
+            "p3_future_development_protocol.json").read_text(encoding="utf-8"))
+        if (report.get("verified_development_protocol") != protocol["version"]
+                or report.get("first_session") != protocol["first_session"]
+                or report.get("cutoff_session") != protocol["last_development_session"]
+                or report.get("holdout_first_session") != protocol["holdout_first_session"]
+                or report.get("holdout_sessions_planned") != protocol["planned_holdout_sessions"]
+                or report.get("holdout_sessions") != 0
+                or report.get("lookback_sessions") != 42):
+            raise ValueError("Future development manifest differs from fixed protocol")
     if not report.get("data_ready") or report.get("promotion_ready"):
         raise ValueError("Manifest is not a frozen research-only dataset")
     if report.get("source") != "yfinance" or report.get("interval") != "1d":
@@ -106,4 +118,6 @@ def build_as_of_features(frame: pd.DataFrame, *, as_of_session: str) -> pd.DataF
     latest = featured.loc[featured["date"] == cutoff]
     if latest.empty or set(latest["ticker"]) != set(available["ticker"]):
         raise ValueError("Some symbols lack as-of features")
+    if not np.isfinite(latest[list(FEATURE_COLUMNS)].to_numpy(dtype=float)).all():
+        raise ValueError("Nonfinite as-of feature")
     return latest[["ticker", "date", *FEATURE_COLUMNS]].sort_values("ticker").reset_index(drop=True)

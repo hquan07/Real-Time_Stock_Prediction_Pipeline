@@ -115,6 +115,14 @@ def test_as_of_features_match_offline_and_never_emit_target():
     )
 
 
+def test_as_of_features_reject_nonfinite_price_return():
+    prices = _prices()
+    as_of = "2026-03-20"
+    prices.loc[prices["date"] == pd.Timestamp(as_of, tz="UTC"), "close"] = 0.0
+    with pytest.raises(ValueError, match="Some symbols lack as-of features|Nonfinite as-of feature"):
+        build_as_of_features(prices, as_of_session=as_of)
+
+
 def test_frozen_manifest_fingerprint_rejects_modified_price(tmp_path):
     row = {
         "symbol": "AAA", "session": "2026-01-05", "event_id": "fixture",

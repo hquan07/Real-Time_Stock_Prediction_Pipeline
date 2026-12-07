@@ -69,6 +69,10 @@ def main() -> int:
         audit["development_baseline_gate"] = baseline
         if evaluation.get("evaluation_type") != "verified_point_in_time_development" or (
             evaluation.get("action_filter_applied") is not True
+        ) or report.get("verified_development_protocol") != (
+            "p3-fixed-verified-development-20261207-v1"
+        ) or evaluation.get("verified_development_protocol") != report.get(
+            "verified_development_protocol"
         ) or not development_coverage_ready(evaluation, report["symbols"], args.required_sessions):
             blockers.append("NO_VERIFIED_DEVELOPMENT_EVALUATION")
         if len(evaluation.get("folds", [])) != policy["development"]["required_purged_folds"] or not any(

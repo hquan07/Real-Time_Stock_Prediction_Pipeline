@@ -49,6 +49,17 @@ The 2026-12-07 portable evidence bundle and restore drill passed for four
 frozen files, but its second copy is still on the same host. A preregistered
 research-only Ridge shrinkage probe reached 2/5 exploratory folds below the
 zero-return baseline and missed it overall; no P3 candidate was promoted.
+The [future verified candidate protocol](p3-candidate-protocol-20261207.md)
+fixes the comparison before more live data accrue. The
+[pre-gate review inventory](p3-p5-pregate-review-20261207.md) lists independent
+P4 accounting and P5 recovery evidence that can be prepared now. MinIO
+transfer and Telegram notifier code exist but have not been activated or
+verified against a real remote service.
+The rolling daily holdout is unsuitable as the new candidate's development
+boundary. A separate preregistered cohort starts 2026-12-07 and can first be
+frozen after the 2027-02-05 EOD, provided all 42 sessions and action evidence
+pass; its new holdout starts 2027-02-08. An action exclusion or missing session
+can still leave the five-fold gate closed.
 
 ## Verification and release boundary
 

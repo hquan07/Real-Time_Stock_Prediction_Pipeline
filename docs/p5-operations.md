@@ -83,8 +83,13 @@ tại, thay thế snapshot cũ khi refresh thay vì gửi lặp. Trước pilot 
 hình và diễn tập kênh trực ngoài dashboard; không dùng trạng thái in-app làm
 bằng chứng đã thông báo on-call khi toàn bộ stack chết.
 
-Collector P3 có Docker healthcheck riêng, chưa được chuyển thành thông báo
-ngoài dashboard. Kiểm tra trạng thái bằng `docker inspect
+Collector P3 có Docker healthcheck riêng. Dịch vụ opt-in
+`p3-evidence-telegram` đã có mã gửi thông báo khi mã sự cố thay đổi và khi
+phục hồi, nhưng **chưa hoạt động** vì chưa có bot/chat Telegram và chưa diễn
+tập nhận tin thật. Nó chỉ bao phủ collector P3; các cảnh báo P2/P5 khác vẫn
+cần kênh trực ngoài dashboard trước pilot. Xem cách bật và kiểm chứng trong
+[runbook P3](p3-implementation.md#off-host-minio-transfer-and-telegram-alert-delivery).
+Kiểm tra trạng thái bằng `docker inspect
 real-time_stock_prediction_pipeline-p3-eod-evidence-1 --format
 '{{.State.Health.Status}}'` và chạy
 `docker exec real-time_stock_prediction_pipeline-p3-eod-evidence-1 python
@@ -116,6 +121,8 @@ RTO cho cấp hạ tầng/network/secrets, chưa thay cho phục hồi checkpoin
 model artifact và registry đồng bộ của P2–P4. Cadence 12 giờ là lịch kỹ thuật,
 không phải cam kết RPO pilot đã được ký. Owner phải chốt nơi lưu tách host,
 retention và cảnh báo dung lượng trước pilot; script không tự xóa dump cũ.
+[Kế hoạch DR toàn hệ thống và UAT](p5-full-dr-uat-plan.md) ghi thứ tự phục hồi
+và cách đo RPO/RTO; chưa có bằng chứng diễn tập đủ các thành phần.
 
 ## Chạy lại kiểm chứng cô lập
 

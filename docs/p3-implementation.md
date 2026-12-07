@@ -334,7 +334,62 @@ This is a second copy on the **same host**;
 off-host transfer and periodic scheduling remain to be configured before it
 can serve as disaster-recovery evidence.
 
+### Off-host MinIO transfer and Telegram alert delivery
+
+The owner chose an S3-compatible MinIO on another host and Telegram on
+2026-12-07. `scripts/p3_s3_backup.py` creates a new bundle, uploads a unique
+object using AWS CLI v2, checks remote size and SHA-256 metadata, downloads it,
+verifies its checksum and restores the bundle into a disposable directory.
+`scripts/p3_backup_cycle.py` records one create-only receipt per latest
+complete session and skips an already verified session. It does not remove
+old objects; retention/versioning belong to the remote bucket policy.
+
+Configure AWS CLI credentials locally for a least-privilege MinIO service
+account; do not add keys to `.env`, command arguments, Git or logs. Use a
+trusted HTTPS endpoint and supply its bucket/key prefix when available:
+
+```bash
+python3 scripts/p3_backup_cycle.py --source backups \
+  --receipt-dir backups/p3-offhost-receipts \
+  --bucket YOUR_BUCKET --prefix p3/evidence \
+  --endpoint https://YOUR_MINIO_ENDPOINT
+```
+
+After the first real `off_host_restore_verified` receipt, run the same command
+on an hourly operator timer. A local mock test does not establish remote
+delivery. A missing receipt for a new complete session is an incident, not a
+reason to relabel its point-in-time evidence. For full DR, PostgreSQL,
+checkpoint, registry, model and secrets still need separate off-host copies.
+
+Telegram delivery is an opt-in Compose profile. Create the bot and chat,
+place only the bot token in ignored `secrets/p3-telegram-bot-token` with mode
+600, set `P3_TELEGRAM_CHAT_ID` in ignored `.env`, and start only the notifier:
+
+```bash
+docker compose --env-file .env --profile p3-alert up -d --no-deps p3-evidence-telegram
+docker compose --env-file .env --profile p3-alert logs --tail 20 p3-evidence-telegram
+```
+
+The notifier reads the collector health report every five minutes, sends an
+alert when the code set changes and a recovery message when it clears. It
+persists only delivered state and retries failed delivery. Test a real alert
+and recovery with the receiving operator before counting this as P5 incident
+delivery. The bot/chat do not exist yet, so external delivery is not active.
+
 ## Prospective confirmation workflow
+
+The daily collection manifests use a rolling historical holdout for health
+and availability audits. They are **not** the preregistered future candidate
+dataset. The separate
+[fixed future development protocol](p3-candidate-protocol-20261207.md) starts
+with the unobserved 2026-12-07 session and ends its 42-session development
+cohort at 2027-02-05; its new sealed holdout begins 2027-02-08. After that
+last development EOD passes quality, run
+`scripts/p3_freeze_verified_development.py --manifest <new-path>` once. The
+script rejects an early or incomplete snapshot and will not overwrite an
+existing manifest. The verified evaluator and candidate creator reject the
+older rolling manifests. This keeps the prior historical holdout out of the
+new development cohort.
 
 Use `scripts/p3_prospective.py` in the P3 ML image after a candidate reaches
 `validated`. Pass `--registry`, `--version` and a new `--directory` to each

@@ -43,10 +43,11 @@ def gold_rows(symbols: list[str], sessions: list[date], snapshot_at: datetime) -
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
-def write_manifest(path: Path, report: dict, rows: list[dict]) -> None:
+def write_manifest(path: Path, report: dict, rows: list[dict], *,
+                   policy: str = "p3-price-only-retrospective-v1") -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "policy": "p3-price-only-retrospective-v1",
+        "policy": policy,
         "report": report,
         "rows": [
             {key: _serializable(value)

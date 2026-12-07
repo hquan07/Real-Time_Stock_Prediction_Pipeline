@@ -267,6 +267,21 @@ services:
       start_period: 2m
     restart: unless-stopped
 
+  p3-evidence-telegram:
+    profiles: ["p3-alert"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P3_EVIDENCE_UID:-1000}:${P3_EVIDENCE_GID:-1000}"
+    environment:
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./packages/pipeline/src:/app/packages/pipeline/src:ro
+      - ./backups:/out:rw
+      - ./secrets/p3-telegram-bot-token:/run/secrets/p3-telegram-bot-token:ro
+    entrypoint: ["python", "/app/scripts/p3_telegram_watchdog.py"]
+    command: ["--status-file", "/out/p3-collection-status.json", "--state-file", "/out/p3-telegram-watchdog-state.json", "--token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}"]
+    restart: unless-stopped
+
   # ---------------------------
   # SPARK (MASTER + WORKER)
   # ---------------------------

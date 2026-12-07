@@ -35,6 +35,10 @@ def main() -> int:
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_sha):
         parser.error("code-sha must be a 40-character commit SHA")
     report, rows = load_manifest(args.manifest)
+    if args.verified_only and report.get("verified_development_protocol") != (
+        "p3-fixed-verified-development-20261207-v1"
+    ):
+        raise ValueError("Verified candidate requires the fixed future development cohort")
     features = build_research_features(
         rows, holdout_first_session=report["holdout_first_session"],
     )
@@ -62,6 +66,7 @@ def main() -> int:
     )
     evaluation.update({
         "source": report["source"], "interval": report["interval"],
+        "verified_development_protocol": report.get("verified_development_protocol"),
         "availability_mode": (
             "point_in_time" if args.verified_only else report["availability_mode"]
         ),
