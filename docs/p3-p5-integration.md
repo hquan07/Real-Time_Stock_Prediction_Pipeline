@@ -35,14 +35,16 @@ gate audit. It produced 2,110 development feature rows, kept the holdout sealed
 and correctly rejected retrospective results as verified P3 evidence. Both
 current models beat the best baseline in 0/5 folds. Its create-only reports
 live under ignored `backups/p3-historical-tests/`; new Gold and action evidence
-continues in the existing P3 collector, at 1/30 contiguous sessions on
-2026-12-06. See [historical rehearsal](p3-implementation.md#historical-rehearsal-while-new-sessions-accrue).
+continues in the P3 collector, at 1/30 contiguous sessions on
+2026-12-07. See [historical rehearsal](p3-implementation.md#historical-rehearsal-while-new-sessions-accrue).
 If the current model still fails the baseline gate after eligible data accrue,
 train a new candidate under a frozen protocol; do not relax the approved
 threshold by editing a report. The collector must continue capturing source
-timestamps and action evidence each session. Keep its existing source checkout
-and ignored evidence volume until a separately tested handoff moves both the
-service and files to the integrated runtime.
+timestamps and action evidence each session. On 2026-12-07, eleven evidence
+files were SHA-256 verified in the integration worktree, then only the P3
+collector was moved to that mount. Its Docker healthcheck now flags stale,
+failed or overdue collection; the original files remain retained in the P3
+worktree. External incident delivery still needs P5 verification.
 
 ## Verification and release boundary
 

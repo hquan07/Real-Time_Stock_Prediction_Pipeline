@@ -201,14 +201,29 @@ observation, including a fetch that crosses the next-open cutoff. The
 `p3-eod-evidence` Compose service polls this workflow every 15 minutes under
 the optional `p3` profile. It was started for the existing project on
 2026-12-06 and its first cycle returned `already_captured` for 2026-12-04.
-The service currently mounts this P3 worktree's source and ignored evidence
-directory. Keep that worktree until the branch is integrated and the service
-is restarted from the canonical checkout with the evidence directory copied.
+On 2026-12-07, the eleven existing P3 evidence files were copied into the
+`upr/p3-p5-integration` worktree and verified byte-for-byte with SHA-256; the
+originals were retained. A one-shot `--evidence-only` run against the copy
+confirmed 1/30 timely Gold and action sessions. Only the `p3-eod-evidence`
+container was then recreated with the integrated source and evidence mount;
+Airflow and the other project services were left running. Its initial log and
+Docker healthcheck both reported the same 1/30 count and healthy status.
 The collector writes one immutable manifest per session under
 `backups/p3-daily-manifests/` after verifying its action snapshot. Each cycle
 reports the contiguous Gold and action coverage in its logs. Run
 `scripts/p3_gate_audit.py` against the latest daily manifest to see eligible
 development rows per symbol and whether five purged folds can be planned.
+
+The collector atomically replaces the **mutable operational** file
+`backups/p3-collection-status.json` after every cycle; it does not rewrite
+the create-only action snapshots or manifests. Docker healthcheck
+`scripts/p3_evidence_health.py` checks that the status is fresh, matches the
+expected XNYS session and points to present evidence. When Airflow Gold is
+still missing two hours after its 01:00 UTC schedule, it reports
+`p3_gold_or_action_overdue`, leaving time before the next regular XNYS open
+to investigate. A failed capture or stale collector also marks the container
+unhealthy. This is a Docker-visible alert, not yet an off-host notification;
+operators must inspect it until the P5 incident delivery channel is verified.
 
 After integration, start only the collector service against the existing
 project network (do not remove orphan containers):
@@ -216,7 +231,15 @@ project network (do not remove orphan containers):
 ```bash
 docker compose --env-file .env --profile p3 up -d --no-deps p3-eod-evidence
 docker compose --env-file .env --profile p3 logs --tail 20 p3-eod-evidence
+docker inspect real-time_stock_prediction_pipeline-p3-eod-evidence-1 \
+  --format '{{.State.Health.Status}}'
 ```
+
+For a worktree without its own ignored `.env`, point `--env-file` to the
+existing project `.env` and pass `-p real-time_stock_prediction_pipeline` so
+Compose updates the same collector rather than creating another project.
+Never remove the original evidence files until a separate durable backup has
+been verified.
 
 If the collector reports a missing previous session, use the audited P2
 historical replay for that specific session, inspect its quality run, then
@@ -237,6 +260,25 @@ observations does not guarantee enough clean development rows after action
 exclusions and the holdout boundary. The evaluation and prospective
 confirmation gates, holdout release and independent review remain open. The
 owner approved the numeric limits under `P3-OWNER-2026-12-06-01`.
+
+## Development diagnosis while timely sessions accrue
+
+The separate historical rehearsal on the 2026-12-04 frozen manifest used
+2,110 development feature rows and five sealed-holdout-free folds. Overall
+return RMSE was `0.02116` for zero-return/previous-close, `0.02292` for Random
+Forest and `0.02614` for Ridge. The two learned models missed the best
+baseline in every fold; the Random Forest overall error was 8.3% higher and
+Ridge 23.6% higher. Each of the ten symbols also had a worse learned-model
+RMSE than its best baseline. This is evidence for investigation, not proof of
+which feature or fitting choice caused the gap.
+
+Before a new candidate is frozen, inspect feature/target timing and the
+per-symbol residuals, then preregister a small candidate set with inner
+purged time-series selection for regularization, training window and
+prediction shrinkage. Keep the existing outer development folds and sealed
+holdout out of that selection. Re-evaluate against the same three baselines
+and action exclusions. If no model strictly wins every required fold, retain
+the `no champion` outcome rather than weakening the approved gate.
 
 ## Prospective confirmation workflow
 

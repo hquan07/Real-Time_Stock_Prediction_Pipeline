@@ -5,7 +5,62 @@ import json
 
 import pytest
 
-from scripts import p3_capture_actions, p3_collect_eod
+from scripts import p3_capture_actions, p3_collect_eod, p3_evidence_health
+
+
+def test_evidence_health_accepts_weekend_and_warns_before_next_open(tmp_path):
+    action = tmp_path / "p3-actions" / "2026-12-04.json"
+    manifest = tmp_path / "p3-daily-manifests" / "2026-12-04.json"
+    action.parent.mkdir()
+    manifest.parent.mkdir()
+    action.write_text("{}")
+    manifest.write_text("{}")
+    payload = {
+        "status": "already_captured", "session": "2026-12-04",
+        "observed_at": "2026-12-07T02:00:00+00:00",
+        "snapshot": str(action), "manifest": str(manifest),
+        "contiguous_point_in_time_sessions": 1,
+        "contiguous_action_observed_sessions": 1,
+    }
+    report = p3_evidence_health.assess_status(
+        payload, now=datetime(2026, 12, 7, 2, 5, tzinfo=timezone.utc),
+        evidence_root=tmp_path,
+    )
+    assert report["status"] == "ok"
+    assert report["expected_session"] == "2026-12-04"
+    action.unlink()
+    assert "p3_snapshot_missing" in p3_evidence_health.assess_status(
+        payload, now=datetime(2026, 12, 7, 2, 5, tzinfo=timezone.utc),
+        evidence_root=tmp_path,
+    )["alerts"]
+
+
+def test_evidence_health_allows_airflow_grace_then_alerts_on_missing_gold(tmp_path):
+    payload = {"status": "awaiting_gold", "session": "2026-12-07",
+               "observed_at": "2026-12-08T01:55:00+00:00"}
+    early = p3_evidence_health.assess_status(
+        payload, now=datetime(2026, 12, 8, 2, 0, tzinfo=timezone.utc),
+        evidence_root=tmp_path,
+    )
+    assert early["status"] == "ok"
+    payload["observed_at"] = "2026-12-08T03:05:00+00:00"
+    late = p3_evidence_health.assess_status(
+        payload, now=datetime(2026, 12, 8, 3, 10, tzinfo=timezone.utc),
+        evidence_root=tmp_path,
+    )
+    assert late["alerts"] == ["p3_gold_or_action_overdue"]
+    payload["observed_at"] = "2026-12-08T14:35:00+00:00"
+    missed = p3_evidence_health.assess_status(
+        payload, now=datetime(2026, 12, 8, 14, 40, tzinfo=timezone.utc),
+        evidence_root=tmp_path,
+    )
+    assert missed["alerts"] == ["p3_evidence_deadline_missed"]
+    payload["observed_at"] = "2026-12-08T03:05:00+00:00"
+    payload["status"] = "failed"
+    assert "p3_collection_failed" in p3_evidence_health.assess_status(
+        payload, now=datetime(2026, 12, 8, 3, 10, tzinfo=timezone.utc),
+        evidence_root=tmp_path,
+    )["alerts"]
 
 
 def test_action_capture_refuses_late_observation(monkeypatch, tmp_path):

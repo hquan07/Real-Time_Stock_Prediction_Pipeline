@@ -258,7 +258,13 @@ services:
       - ./packages/pipeline/src:/app/packages/pipeline/src:ro
       - ./backups:/out:rw
     entrypoint: ["python", "/app/scripts/p3_collect_eod.py"]
-    command: ["--output-dir", "/out/p3-actions", "--manifest-dir", "/out/p3-daily-manifests", "--evidence-only", "--loop"]
+    command: ["--output-dir", "/out/p3-actions", "--manifest-dir", "/out/p3-daily-manifests", "--status-file", "/out/p3-collection-status.json", "--evidence-only", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p3_evidence_health.py", "--status-file", "/out/p3-collection-status.json"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 2m
     restart: unless-stopped
 
   # ---------------------------

@@ -6,7 +6,9 @@ import argparse
 from contextlib import closing
 from datetime import date, datetime, timezone
 import json
+import os
 from pathlib import Path
+import tempfile
 import time
 
 import exchange_calendars as xcals
@@ -23,6 +25,20 @@ from stock_pipeline.ml.corporate_actions import ACTION_SCHEMA, audit_action_snap
 from stock_pipeline.ml.point_in_time import audit_next_open_availability
 from stock_pipeline.ml.preflight import DEFAULT_LOOKBACK_SESSIONS, assess_gold_rows, research_sessions
 from stock_pipeline.ml.research_dataset import load_manifest
+
+
+def publish_status(path: Path, payload: dict) -> None:
+    """Replace only the mutable health snapshot; frozen evidence stays create-only."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=f".{path.name}.",
+                                     delete=False, encoding="utf-8") as stream:
+        temporary = Path(stream.name)
+        json.dump(payload, stream, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+    try:
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def wait_for_quality(run_id: str, expected: int, *, timeout: int = 600) -> None:
@@ -145,6 +161,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--manifest-dir", type=Path)
+    parser.add_argument("--status-file", type=Path)
     parser.add_argument("--evidence-only", action="store_true",
                         help="Wait for Airflow Gold instead of publishing EOD bars")
     parser.add_argument("--loop", action="store_true")
@@ -159,13 +176,21 @@ def main() -> None:
                 result.update(freeze_daily_manifest(
                     date.fromisoformat(result["session"]), args.manifest_dir, args.output_dir,
                 ))
+            result["observed_at"] = datetime.now(timezone.utc).isoformat()
+            if args.status_file:
+                publish_status(args.status_file, result)
             print(json.dumps(result, sort_keys=True), flush=True)
         except Exception as error:
             if not args.loop:
                 raise
-            print(json.dumps({"status": "failed", "error": str(error),
-                              "observed_at": datetime.now(timezone.utc).isoformat()},
-                             sort_keys=True), flush=True)
+            result = {"status": "failed", "error": str(error),
+                      "observed_at": datetime.now(timezone.utc).isoformat()}
+            if args.status_file:
+                try:
+                    publish_status(args.status_file, result)
+                except OSError as status_error:
+                    result["status_write_error"] = str(status_error)
+            print(json.dumps(result, sort_keys=True), flush=True)
         if not args.loop:
             return
         time.sleep(args.interval_seconds)

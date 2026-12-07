@@ -83,6 +83,19 @@ tại, thay thế snapshot cũ khi refresh thay vì gửi lặp. Trước pilot 
 hình và diễn tập kênh trực ngoài dashboard; không dùng trạng thái in-app làm
 bằng chứng đã thông báo on-call khi toàn bộ stack chết.
 
+Collector P3 có Docker healthcheck riêng, chưa được chuyển thành thông báo
+ngoài dashboard. Kiểm tra trạng thái bằng `docker inspect
+real-time_stock_prediction_pipeline-p3-eod-evidence-1 --format
+'{{.State.Health.Status}}'` và chạy
+`docker exec real-time_stock_prediction_pipeline-p3-eod-evidence-1 python
+/app/scripts/p3_evidence_health.py --status-file
+/out/p3-collection-status.json` khi nhận `p3_collector_stale`,
+`p3_collection_failed`, `p3_gold_or_action_overdue`,
+`p3_evidence_deadline_missed` hoặc bằng chứng thiếu.
+Đối chiếu DAG, Gold quality, action snapshot và hạn mở cửa phiên sau; replay
+được dùng để sửa lưu trữ nhưng không được gắn lại thời điểm để cứu phiên
+nghiệm thu đã trễ.
+
 ## Backup và phục hồi
 
 Scheduler chạy mỗi 12 giờ. `backup-status.json` chứa snapshot time, checksum
