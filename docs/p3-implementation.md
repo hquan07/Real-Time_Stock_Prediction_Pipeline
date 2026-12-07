@@ -363,7 +363,10 @@ checkpoint, registry, model and secrets still need separate off-host copies.
 
 Telegram delivery is an opt-in Compose profile. Create the bot and chat,
 place only the bot token in ignored `secrets/p3-telegram-bot-token` with mode
-600, set `P3_TELEGRAM_CHAT_ID` in ignored `.env`, and start only the notifier:
+600, set `P3_TELEGRAM_CHAT_ID` in ignored `.env`, and start only the notifier.
+Both files must be in the **same checkout as this `docker-compose.yml`**.
+The `upr/p3-p5-integration` worktree has its own ignored `.env`; editing the
+separate `main` checkout's `.env` does not configure this notifier:
 
 ```bash
 docker compose --env-file .env --profile p3-alert up -d --no-deps p3-evidence-telegram
