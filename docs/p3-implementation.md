@@ -344,9 +344,9 @@ verifies its checksum and restores the bundle into a disposable directory.
 complete session and skips an already verified session. It does not remove
 old objects; retention/versioning belong to the remote bucket policy.
 
-Configure AWS CLI credentials locally for a least-privilege MinIO service
-account; do not add keys to `.env`, command arguments, Git or logs. Use a
-trusted HTTPS endpoint and supply its bucket/key prefix when available:
+Configure AWS CLI credentials locally for a least-privilege storage identity;
+do not add keys to `.env`, command arguments, Git or logs. Use a trusted HTTPS
+endpoint for MinIO or omit `--endpoint` for AWS S3:
 
 ```bash
 python3 scripts/p3_backup_cycle.py --source backups \
@@ -354,6 +354,11 @@ python3 scripts/p3_backup_cycle.py --source backups \
   --bucket YOUR_BUCKET --prefix p3/evidence \
   --endpoint https://YOUR_MINIO_ENDPOINT
 ```
+
+As of 2026-12-07 there is no second host/NAS or external S3 account, and this
+machine has no AWS CLI installation. The transfer has therefore **not** run
+against a real off-host destination. The exact decision and activation steps
+are in [off-host storage decision](p3-offhost-storage-decision.md).
 
 After the first real `off_host_restore_verified` receipt, run the same command
 on an hourly operator timer. A local mock test does not establish remote

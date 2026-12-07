@@ -12,7 +12,10 @@ import tarfile
 import tempfile
 from uuid import uuid4
 
-from scripts.p3_evidence_backup import create_bundle, digest, restore_bundle, verify_bundle
+if __package__:
+    from scripts.p3_evidence_backup import create_bundle, digest, restore_bundle, verify_bundle
+else:
+    from p3_evidence_backup import create_bundle, digest, restore_bundle, verify_bundle
 
 
 def aws(*args: str, endpoint: str | None = None) -> dict:

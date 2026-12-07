@@ -11,7 +11,7 @@ and storage. Preserve the live research and CloudVault services.
 | 1 | Pin Git SHA, image digests, Compose config, schema migration checksums and secret names/owners. | Rebuild the same application version without copying raw credentials into a report. |
 | 2 | Restore PostgreSQL dump from a separate host into a new database. | Match table counts/fingerprints and migration checksums with the backup receipt. Measure the first successful query time. |
 | 3 | Restore Kafka topic configuration/offset evidence and the matching P2 checkpoint snapshot. | No offset regression, duplicate materialization or unhandled outbox/DLQ record after restart. Do not reset the live consumer checkpoint. |
-| 4 | Restore P3 immutable action/manifests from MinIO and verify SHA-256 plus Gold lineage. | Off-host download and create-only restore receipt pass; missing timely sessions remain missing. |
+| 4 | Restore P3 immutable action/manifests from a separate-host S3-compatible store and verify SHA-256 plus Gold lineage. | Off-host download and create-only restore receipt pass; missing timely sessions remain missing. |
 | 5 | Restore the model artifact and registry together, then identities/secrets via the local secret owner. | Exact artifact hash/version, valid scope/expiry, revoked token still rejected, blocked model state preserved until P3/P4 release. |
 | 6 | Start API/web and replay a sealed paper input in the isolated stack. | `/health/ready`, authenticated dashboard, private alerts, P4 event parity and incident recovery pass. |
 

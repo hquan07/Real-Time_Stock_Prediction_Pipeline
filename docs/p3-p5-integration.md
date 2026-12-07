@@ -52,8 +52,10 @@ zero-return baseline and missed it overall; no P3 candidate was promoted.
 The [future verified candidate protocol](p3-candidate-protocol-20261207.md)
 fixes the comparison before more live data accrue. The
 [pre-gate review inventory](p3-p5-pregate-review-20261207.md) lists independent
-P4 accounting and P5 recovery evidence that can be prepared now. MinIO
-transfer remains unconfigured. The Telegram notifier was activated on
+P4 accounting and P5 recovery evidence that can be prepared now. Off-host
+S3-compatible transfer remains blocked because no second host/NAS or external
+S3 account exists; see the [storage decision](p3-offhost-storage-decision.md).
+The Telegram notifier was activated on
 2026-12-07 after a single test message was acknowledged by Telegram. A
 separately approved isolated alert/recovery drill was acknowledged by Telegram
 and the owner confirmed both messages. Only P3 collector incidents use this

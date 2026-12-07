@@ -111,3 +111,26 @@ class OffHostDeliveryTests(unittest.TestCase):
             self.assertEqual(first["status"], "off_host_restore_verified")
             self.assertEqual(second["status"], "already_verified")
             self.assertEqual(len(calls), 1)
+
+    def test_backup_cycle_accepts_aws_s3_without_custom_endpoint(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            (source / "p3-actions").mkdir(parents=True)
+            (source / "p3-daily-manifests").mkdir()
+            (source / "p3-actions" / "2026-12-04.json").write_text(
+                json.dumps({"session": "2026-12-04"}))
+            (source / "p3-daily-manifests" / "2026-12-04.json").write_text(
+                json.dumps({"report": {"cutoff_session": "2026-12-04"}}))
+            captured = []
+
+            def fake_upload(*args, **kwargs):
+                captured.append(kwargs)
+                return {"status": "off_host_restore_verified",
+                        "latest_complete_session": "2026-12-04"}
+
+            with patch.object(p3_backup_cycle, "upload_and_drill", fake_upload):
+                result = p3_backup_cycle.run_cycle(
+                    source, root / "receipts", bucket="b", prefix="p3")
+            self.assertEqual(result["status"], "off_host_restore_verified")
+            self.assertIsNone(captured[0]["endpoint"])
