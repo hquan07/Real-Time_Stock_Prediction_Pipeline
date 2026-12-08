@@ -55,7 +55,8 @@ fixes the comparison before more live data accrue. The
 P4 accounting and P5 recovery evidence that can be prepared now. The owner
 changed the backup scope to [same-host P3 evidence copies](p3-local-backup.md)
 on 2026-12-07. A create-only four-file bundle and disposable restore passed;
-the hourly backup service is healthy. Host/storage-device loss remains outside
+the backup service is healthy. Its interval was shortened to five minutes on
+2026-12-08 after a new Gold/action pair was captured. Host/storage-device loss remains outside
 this backup's protection and must not be reported as full DR.
 The Telegram notifier was activated on
 2026-12-07 after a single test message was acknowledged by Telegram. A

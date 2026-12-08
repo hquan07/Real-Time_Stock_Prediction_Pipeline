@@ -104,6 +104,10 @@ def main():
             if not args.interval_hours:
                 raise
             print("Backup/restore verification failed. Inspect backup-status.json.", flush=True)
+            # A dependency may still be starting after a host reboot. Retry
+            # promptly instead of leaving the failed receipt for a full cycle.
+            time.sleep(min(args.interval_hours * 3600, 300))
+            continue
         if not args.interval_hours:
             return
         time.sleep(args.interval_hours * 3600)

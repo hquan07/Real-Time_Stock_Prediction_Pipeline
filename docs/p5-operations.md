@@ -110,6 +110,12 @@ phải backup checkpoint. File được thay atomic. Chỉ mount thư mục oper
 read-only vào API. Dump có mode 600; không đưa dump vào Git hoặc artifact CI
 công khai.
 
+Nếu backup thất bại do dependency chưa sẵn sàng khi host khởi động, scheduler
+ghi trạng thái lỗi và thử lại sau 5 phút; chu kỳ 12 giờ chỉ áp dụng sau lần
+thành công. Trên 2026-12-08, lỗi startup đã được xác nhận bằng một lượt
+backup/restore thủ công thành công; kiểm tra trạng thái sau lần thử lại để bảo
+đảm `restore_verified=true`.
+
 `scripts/p5_backup_restore.py` giữ transaction REPEATABLE READ và exported
 snapshot khi dump, restore vào DB mới có tiền tố riêng rồi so sánh từng bảng.
 Không overwrite DB nguồn; finally chỉ drop DB restore vừa tạo. Trước diễn

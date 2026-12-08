@@ -158,7 +158,7 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--loop", action="store_true")
     mode.add_argument("--check", action="store_true")
-    parser.add_argument("--interval-seconds", type=int, default=3600)
+    parser.add_argument("--interval-seconds", type=int, default=300)
     args = parser.parse_args()
     if args.interval_seconds < 300:
         parser.error("interval must be at least five minutes")

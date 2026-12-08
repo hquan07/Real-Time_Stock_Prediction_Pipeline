@@ -291,7 +291,7 @@ services:
       - ./backups:/out:ro
       - ${P3_LOCAL_BACKUP_DIR:-../p3-local-backups}:/backup:rw
     entrypoint: ["python", "/app/scripts/p3_local_backup_cycle.py"]
-    command: ["--source", "/out", "--destination", "/backup", "--loop", "--interval-seconds", "3600"]
+    command: ["--source", "/out", "--destination", "/backup", "--loop", "--interval-seconds", "300"]
     healthcheck:
       test: ["CMD", "python", "/app/scripts/p3_local_backup_cycle.py", "--source", "/out", "--destination", "/backup", "--check"]
       interval: 5m
