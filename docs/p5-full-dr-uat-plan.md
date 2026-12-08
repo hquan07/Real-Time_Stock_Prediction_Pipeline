@@ -6,6 +6,12 @@ device loss is outside this scope. Run only on a disposable isolated project
 with separate ports, database and storage. Preserve the live research and
 CloudVault services.
 
+A [scoped component drill on 2026-12-08](p5-component-recovery-drill-20261208.md)
+restored PostgreSQL and P3 evidence, copied and checked P2 checkpoint files,
+and exercised the private API and dependency recovery. Kafka replay,
+model/registry restore, paper replay, owner UAT and end-to-end RPO/RTO remain
+open.
+
 ## Recovery inventory and order
 
 | Order | Component | Verification |

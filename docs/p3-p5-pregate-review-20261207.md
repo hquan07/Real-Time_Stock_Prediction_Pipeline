@@ -15,3 +15,8 @@ hashes, findings, disposition and date in a separate signed review record.
 Until then, a passing fixture or CI run is engineering evidence only.
 The review handoffs are [P4 accounting and benchmark](p4-independent-review-package.md)
 and [P5 full recovery and UAT](p5-full-dr-uat-plan.md).
+
+Update 2026-12-08: the [scoped P5 recovery drill](p5-component-recovery-drill-20261208.md)
+passed for PostgreSQL, P3 evidence, P2 checkpoint file copy and the private
+dashboard. It is not a Kafka replay, model/registry restore or full-system
+RPO/RTO result; the open items in the table still apply.
