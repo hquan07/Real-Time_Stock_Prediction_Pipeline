@@ -87,8 +87,8 @@ Collector P3 có Docker healthcheck riêng. Dịch vụ opt-in
 `p3-evidence-telegram` đã chạy từ 2026-12-07; Telegram xác nhận một tin thử
 cùng cặp cảnh báo/phục hồi diễn tập bằng state tạm; owner xác nhận nhận đủ
 hai tin diễn tập. Collector thật không đổi và vẫn healthy. Kênh này chỉ bao
-phủ collector P3; các cảnh báo P2/P5 khác vẫn
-cần kênh trực ngoài dashboard trước pilot. Xem cách bật và kiểm chứng trong
+phủ collector P3. Kênh P2/P5 bổ sung được mô tả bên dưới; cả hai cần người trực
+được chỉ định trước pilot. Xem cách bật và kiểm chứng P3 trong
 [runbook P3](p3-implementation.md#optional-s3minio-transfer-and-telegram-alert-delivery).
 Kiểm tra trạng thái bằng `docker inspect
 real-time_stock_prediction_pipeline-p3-eod-evidence-1 --format
@@ -101,6 +101,15 @@ real-time_stock_prediction_pipeline-p3-eod-evidence-1 --format
 Đối chiếu DAG, Gold quality, action snapshot và hạn mở cửa phiên sau; replay
 được dùng để sửa lưu trữ nhưng không được gắn lại thời điểm để cứu phiên
 nghiệm thu đã trễ.
+
+Từ 2026-12-09, `p5-ops-telegram` đọc cảnh báo critical P2/P5 qua Operations
+API bằng identity cục bộ `ops:read`, cộng với cảnh báo dung lượng/retention
+backup. Nó bỏ qua `model_release_pending` vì đây là trạng thái chặn dự kiến.
+Hai tin cảnh báo/phục hồi thử riêng đã được Telegram API xác nhận; cần lưu
+xác nhận nhận tin của owner và chỉ định người trực trước pilot. Healthcheck
+notifier báo lỗi nếu không poll hoặc gửi được trong thời gian quy định. Token
+bot và token dashboard chỉ nằm trong file ignored được mount read-only. Xem
+[policy backup cùng máy](p5-backup-retention-policy.md).
 
 ## Backup và phục hồi
 
@@ -128,10 +137,19 @@ Phạm vi kiểm chứng tự động hiện tại là PostgreSQL public tables.
 RTO cho cấp hạ tầng/network/secrets, chưa thay cho phục hồi checkpoint,
 model artifact và registry đồng bộ của P2–P4. Cadence 12 giờ là lịch kỹ thuật,
 không phải cam kết RPO pilot đã được ký. Owner đã chọn backup cùng máy cho
-nghiên cứu; retention và cảnh báo dung lượng vẫn phải được chốt trước pilot.
+nghiên cứu; ngưỡng retention và dung lượng hiện là mặc định vận hành nghiên
+cứu, chờ owner chốt trước pilot.
 Script không tự xóa dump cũ. [Kế hoạch phục hồi và UAT](p5-full-dr-uat-plan.md)
 ghi thứ tự phục hồi và cách đo RPO/RTO trong phạm vi lỗi thành phần; chưa có
 bằng chứng diễn tập đủ các thành phần.
+
+`p5-backup-capacity` kiểm tra mỗi giờ: DB dump tối thiểu 30 ngày; bundle P3
+giữ qua nghiệm thu và tối thiểu 180 ngày; dưới 10 GiB hoặc 10% trống sẽ báo
+động. Quá tuổi giữ là yêu cầu review, không tự xóa. Kafka/checkpoint P2 đã
+được phục hồi và replay trong stack biệt lập, với 213,3 giây từ khi dựng
+stack đến lúc xác minh sink/offset; xem
+[biên bản diễn tập P2](p2-kafka-checkpoint-recovery-20261209.md). Đây chưa phải
+RTO/RPO toàn hệ thống.
 
 ## Chạy lại kiểm chứng cô lập
 

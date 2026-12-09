@@ -62,7 +62,10 @@ The Telegram notifier was activated on
 2026-12-07 after a single test message was acknowledged by Telegram. A
 separately approved isolated alert/recovery drill was acknowledged by Telegram
 and the owner confirmed both messages. Only P3 collector incidents use this
-channel; P2/P5 routing remains open.
+channel. P2/P5 operations routing and same-host backup capacity monitoring
+were activated on 2026-12-09; the Telegram API acknowledged a separate
+alert/recovery delivery drill. Owner receipt confirmation and named on-call
+handoff remain open.
 The rolling daily holdout is unsuitable as the new candidate's development
 boundary. A separate preregistered cohort starts 2026-12-07 and can first be
 frozen after the 2027-02-05 EOD, provided all 42 sessions and action evidence

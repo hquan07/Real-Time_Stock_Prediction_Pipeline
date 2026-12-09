@@ -56,7 +56,8 @@ def write_state(path: Path, alerts: list[str]) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def notify_transition(report: dict, state_file: Path, *, sender) -> str:
+def notify_transition(report: dict, state_file: Path, *, sender,
+                      label: str = "P3 EOD") -> str:
     alerts = sorted(set(report["alerts"]))
     try:
         previous = json.loads(state_file.read_text(encoding="utf-8"))["alerts"]
@@ -65,15 +66,16 @@ def notify_transition(report: dict, state_file: Path, *, sender) -> str:
     except FileNotFoundError:
         previous = []
     except (OSError, ValueError, TypeError, KeyError):
-        sender("P3 EOD ALERT: p3_watchdog_state_invalid")
+        code = "p3_watchdog_state_invalid" if label == "P3 EOD" else "watchdog_state_invalid"
+        sender(f"{label} ALERT: {code}")
         write_state(state_file, alerts)
         return "delivered"
     if alerts == previous:
         return "unchanged"
     if alerts:
-        message = "P3 EOD ALERT: " + ", ".join(alerts)
+        message = f"{label} ALERT: " + ", ".join(alerts)
     else:
-        message = "P3 EOD RECOVERED: previous alerts cleared"
+        message = f"{label} RECOVERED: previous alerts cleared"
     sender(message)
     write_state(state_file, alerts)
     return "delivered"

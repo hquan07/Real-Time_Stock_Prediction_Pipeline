@@ -5,6 +5,10 @@ acceptance has occurred**. The research holding method was owner-approved as
 `P4-OWNER-2026-12-06-02`, while trading/friction and strategy thresholds remain
 open. See [holding accounting](p4-holding-accounting.md).
 
+The [2026-12-09 review handoff](p4-review-readiness-20261209.md) pins the
+current ten-symbol action/Gold evidence and records the missing as-of sector
+map, observed friction and independent decision. It does not close this gate.
+
 ## Inputs the reviewer must receive
 
 1. The exact `p4_owner_policy.json`, Git SHA and immutable Gold/action

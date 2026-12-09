@@ -8,9 +8,11 @@ CloudVault services.
 
 A [scoped component drill on 2026-12-08](p5-component-recovery-drill-20261208.md)
 restored PostgreSQL and P3 evidence, copied and checked P2 checkpoint files,
-and exercised the private API and dependency recovery. Kafka replay,
-model/registry restore, paper replay, owner UAT and end-to-end RPO/RTO remain
-open.
+and exercised the private API and dependency recovery. A later
+[isolated Kafka/checkpoint drill](p2-kafka-checkpoint-recovery-20261209.md)
+resumed Spark without duplicate sink materialization. Repeatable synchronized
+snapshots, model/registry restore, paper replay, owner UAT and full-system
+RPO/RTO remain open.
 
 ## Recovery inventory and order
 
@@ -28,8 +30,9 @@ components; use the oldest required component as the effective restore point.
 Start the RTO clock at incident declaration and stop only when the isolated
 system passes the authenticated smoke and reconciliation checks. Record both
 times, failed attempts, operator, hashes, image SHA and incident timeline. The
-current PostgreSQL-only restore drill is insufficient for a component-level
-end-to-end metric. No same-host copy can support a host-loss RPO/RTO claim.
+isolated Kafka/checkpoint drill measured 213.3 seconds for its bounded replay,
+but it is not a full-system incident RTO. No same-host copy can support a
+host-loss RPO/RTO claim.
 
 Owner UAT on the same pinned image covers: login/revocation and cross-user
 isolation; EOD source/freshness and empty/stale states; persistent alert

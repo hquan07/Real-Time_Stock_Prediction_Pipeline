@@ -598,6 +598,48 @@ services:
     command: ["--directory", "/out", "--interval-hours", "12"]
     restart: unless-stopped
 
+  p5-backup-capacity:
+    profiles: ["p5-ops"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./backups/p5-operations:/database:ro
+      - ./backups/p5-operations:/out:rw
+      - ${P3_LOCAL_BACKUP_DIR:-../p3-local-backups}:/p3:ro
+    entrypoint: ["python", "/app/scripts/p5_backup_capacity.py"]
+    command: ["--database-dir", "/database", "--p3-dir", "/p3", "--status-file", "/out/backup-capacity-status.json", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p5_backup_capacity.py", "--status-file", "/out/backup-capacity-status.json", "--check"]
+      interval: 10m
+      timeout: 15s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
+  p5-ops-telegram:
+    profiles: ["p5-ops"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./backups/p5-operations:/out:rw
+      - ./secrets/p3-telegram-bot-token:/run/secrets/p3-telegram-bot-token:ro
+      - ./secrets/dashboard/access-token.txt:/run/secrets/p5-ops-access-token:ro
+    entrypoint: ["python", "/app/scripts/p5_telegram_watchdog.py"]
+    command: ["--operations-url", "http://dashboard-backend:8000/api/v1/operations", "--dashboard-token-file", "/run/secrets/p5-ops-access-token", "--bot-token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}", "--capacity-file", "/out/backup-capacity-status.json", "--state-file", "/out/p5-telegram-watchdog-state.json", "--health-file", "/out/p5-telegram-watchdog-health.json"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p5_telegram_watchdog.py", "--health-file", "/out/p5-telegram-watchdog-health.json", "--check-health"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
   dashboard-monitor:
     profiles: ["p5"]
     image: stock-market-price:${IMAGE_TAG:-dev}

@@ -43,9 +43,10 @@ Gold/action pair exposed a copy lag; the service was healthy after replacement.
 
 ## Still required before P5 recovery acceptance
 
-1. Freeze matching Kafka topic configuration and offsets with the P2 checkpoint,
-   restore both into an isolated broker/Spark stack, and prove no offset
-   regression, duplicate materialization or pending outbox/DLQ work.
+1. The matching Kafka/checkpoint/DB resume passed in a later
+   [isolated P2 drill](p2-kafka-checkpoint-recovery-20261209.md). Turn that
+   one-off snapshot into a repeatable monitored backup, then include it in
+   the final synchronized P5 recovery run.
 2. When P3 has an eligible version, restore the exact model artifact and
    registry state together, then exercise an approved P4 sealed paper replay.
    Existing model reports are not a releasable model bundle.

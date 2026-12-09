@@ -35,6 +35,9 @@ jobs:
           python scripts/p3_backup_cycle.py --help
           python scripts/p3_s3_backup.py --help
           python scripts/p3_local_backup_cycle.py --help
+          python scripts/p2_recovery_topic.py --help
+          python scripts/p5_backup_capacity.py --help
+          python scripts/p5_telegram_watchdog.py --help
           ruff check --select E9,F63,F7,F82 packages/pipeline/src src services scripts tests orchestration
           docker compose --env-file .env.example config --quiet
       - name: Run unit tests
