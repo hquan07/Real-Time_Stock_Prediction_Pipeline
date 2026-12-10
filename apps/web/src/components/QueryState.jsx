@@ -28,12 +28,14 @@ export const DataProvenance = ({ meta }) => {
       {ageLabel && <span>Data age: {ageLabel}</span>}
       {meta.ingested_at && <span>Ingested: {new Date(meta.ingested_at).toLocaleString()}</span>}
       {meta.data_tier && <span>Tier: {meta.data_tier}</span>}
+      {meta.available_at && <span>Quality approved at: {new Date(meta.available_at).toLocaleString()}</span>}
       <span>Timezone: {meta.timezone || 'UTC'} / {meta.exchange_timezone || 'Unavailable'}</span>
       <span>Market: {meta.market_status || 'unknown'}</span>
       <span style={{ color: meta.stale ? '#fca5a5' : '#86efac' }}>
         Freshness: {meta.stale === null || meta.stale === undefined ? 'Unavailable' : meta.stale ? 'Stale' : 'Current'}
       </span>
       {meta.model_version && <span>Model: {meta.model_version}</span>}
+      {meta.reason && <span>{meta.reason}</span>}
       {meta.research_only && <span style={{ color: '#fbbf24' }}>Research only</span>}
     </div>
   );

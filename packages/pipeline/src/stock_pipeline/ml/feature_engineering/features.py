@@ -1,6 +1,6 @@
 """Leakage-safe feature engineering for per-symbol price series."""
 
-from collections.abc import Iterable
+from typing import Iterable
 
 import numpy as np
 import pandas as pd
@@ -69,7 +69,8 @@ def build_features(df: pd.DataFrame, is_training: bool = True) -> pd.DataFrame:
     result = add_return_features(df)
     result = add_rolling_features(result)
     result = add_lag_features(result)
-    result = add_target(result)
+    if is_training:
+        result = add_target(result)
 
     feature_columns = [
         "log_return",

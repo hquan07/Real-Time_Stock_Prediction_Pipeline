@@ -36,7 +36,11 @@ Mục tiêu là chuyển dự án từ một MVP phục vụ học tập/demo th
 | 4. Signal, risk & backtest | Tuần 9–10 | Pha 3 | Signal có rule rõ, chi phí giao dịch, benchmark và paper-trading |
 | 5. Product & observability | Tuần 11–12 | Pha 2–4 | Dashboard dùng dữ liệu thật, alerting, runbook và UAT pilot |
 
-Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Không bắt đầu pha kế tiếp khi gate của pha trước chưa đạt.
+Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Có thể chuẩn bị các phần độc lập song song theo quyết định owner; không mở tính năng phụ thuộc hoặc nghiệm thu pilot khi gate trước chưa đạt.
+Thời lượng là ước tính cho một nhóm 1–2 kỹ sư làm bán thời gian. Một pha chỉ
+phụ thuộc các pha ghi trong cột phụ thuộc; P3 có thể phát triển trên P1 Gold
+song song với P2. Không kích hoạt model/signal runtime hoặc ghép sink P2 khi
+gate của thành phần tương ứng chưa đạt.
 
 Chi tiết thực thi và các điều kiện còn chặn P0 được ghi tại [preflight README](preflight/README.md).
 
@@ -70,10 +74,104 @@ và RPO/RTO pilot vẫn là gate vận hành trước pilot, không được suy
 local.
 Branch P2 tạm tách từ preflight khi PR #5 còn mở, và sẽ đổi base sau khi
 preflight merge vào `main`.
+**P3 preflight 2026-11-30:** branch `upr/p3-preflight` tách từ `main` sau P1.
+P3 dùng P1 YFinance Gold làm nguồn nghiên cứu, không phụ thuộc sink P2; quyết
+định về cửa sổ dữ liệu, cutoff, holdout, provenance và gate activation nằm tại
+[P3 preflight](p3-preflight.md). PR #5 (tắt lịch DAG legacy) và PR #6 (P2
+streaming) vẫn mở tại thời điểm rà soát. Chỉ chạy runtime ML sau khi thay đổi
+an toàn DAG legacy từ PR #5 có mặt trong nhánh triển khai; PR #6 chỉ cần khi
+P3 chủ đích tiêu thụ sink P2. Backfill YFinance lịch sử đã qua quality và
+đóng băng 252 phiên/10 mã cho nghiên cứu hồi cứu; dữ liệu này không chứng minh
+historical point-in-time availability hoặc đủ điều kiện promote model.
+
+**P3 bắt đầu 2026-11-30:** branch `upr/p3-ml-validation` stack trên
+`upr/p3-preflight`. Slice đầu tiên thêm feature contract, kiểm tra fingerprint
+snapshot, feature theo từng mã, parity as-of/offline, walk-forward cùng ranh
+giới ngày và purge target chạm validation; report so với ba baseline chỉ dùng
+tập phát triển. Kết quả và các gate chưa đạt ghi tại
+[P3 implementation](p3-implementation.md). Holdout chưa được chấm điểm;
+training/inference runtime cũ chưa chuyển sang contract mới và chưa có model
+được promote.
+
+**P3 tiếp tục 2026-11-30:** training legacy đã fail closed; inference P3 đọc
+passed Gold theo availability cutoff và chỉ chạy research no-save khi có
+champion được phê duyệt. Candidate registry mới lưu checksum, feature
+contract, model card, environment lock và approval history, không tự sửa
+pointer champion. Runtime ML có base digest/dependency lock; DAG training và
+signal không còn lịch tự động. Bằng chứng và các gate thực nghiệm chưa đạt
+được cập nhật tại [P3 implementation](p3-implementation.md). P3 chưa đủ điều
+kiện kết thúc vì model không vượt baseline và chưa có dữ liệu point-in-time,
+prospective confirmation hay threshold/policy do owner phê duyệt.
+
+**P3 gate audit 2026-11-30:** kiểm tra thời điểm quality-approved so với
+09:30 New York phiên kế tiếp cho thấy cả 10 mã đều có 0/251 phiên phù hợp
+trong manifest backfill; 2 model cùng đạt 0/5 fold vượt baseline. Đã thêm
+read-only gate audit, chẩn đoán calibration và hàm đo missingness/PSI/hiệu
+năng khi có nhãn. Kết quả vẫn là no-go; chỉ dữ liệu thu thập đúng thời điểm
+ở các phiên mới và một candidate vượt baseline mới có thể mở lại gate.
+
+**P3 follow-up 2026-12-02:** thêm kiểm tra đọc lại lineage MLflow trước khi
+gắn run ID vào candidate, CLI so sánh feature health giữa hai manifest đã
+đóng băng và [chính sách owner](p3-owner-policy.md). Owner đã phê duyệt core
+policy/ngưỡng. P2 Spark image đã được đóng gói mã job và triển khai lại; replay
+30/11 có quality pass, 10 Gold và 10 stream bars nhưng đến sau next open nên
+không là bằng chứng point-in-time. P3 đã có snapshot split/dividend tạo một lần,
+audit lineage/thời điểm và lọc train/evaluation theo các phiên sạch; gate
+`paper`/`champion` khóa khi ngưỡng prospective, alert và holdout còn chờ duyệt.
+Vẫn cần dữ liệu mới đủ 30 phiên liên tiếp, candidate vượt baseline và xác nhận
+prospective. P3 tiếp tục no-go.
+
+**P4 preflight 2026-12-02:** branch `upr/p4-preflight` stack trên P3 commit
+`d7014cb2` để chốt hợp đồng forecast/decision, thời điểm fill, dữ liệu
+backtest, risk và ranh giới publication. Bằng chứng và các quyết định còn chờ
+ở [P4 preflight](p4-preflight.md). Có thể thiết kế engine thuần với fixture;
+signal dựa trên model thật, đánh giá chiến lược và paper pilot vẫn no-go khi
+P3 chưa đạt gate và giả định P4 chưa được owner/reviewer phê duyệt. Phiên
+01/12 đã được publish đúng hạn, quality pass 10/10, Gold/stream mỗi bên 10
+bar và snapshot action cho đủ 10 mã; monitor hồi phục healthy. Đây mới là
+phiên đúng thời điểm đầu tiên quan sát được, còn chờ phiên kế tiếp để audit.
+
+**P4 implementation slice 2026-12-02:** `upr/p4-signal-backtest` được stack
+trên preflight PR #9 theo yêu cầu triển khai. Đã thêm contract bất biến cho
+forecast, Gold, decision; RSI/MACD trên cửa sổ Gold sạch; rule fail-closed và
+backtest nghiên cứu một mã, chỉ fill ở open phiên kế tiếp với cost/size cap
+khai báo tường minh. Chi tiết và các giới hạn ở [P4 implementation](p4-implementation.md).
+Đây là engine fixture-only; chưa có adapter Gold/model thật, ledger bền vững,
+paper mode hay publisher. Không dùng kết quả này làm performance claim hoặc
+mở gate P4 trước khi P3 và các giả định risk/cost được phê duyệt.
+
+**P4 continuation 2026-12-03:** thêm adapter chỉ đọc từ Gold/action/P3
+forecast sang contract P4, xác minh chính xác 34 phiên XNYS, thời điểm trước
+next open và lineage từng snapshot. Adapter chỉ gọi P3 inference với
+`save_predictions=False`; thiếu champion hoặc dữ liệu không hợp lệ sẽ fail
+closed. Thêm archive research tạo một lần theo run ID, replay cùng byte và
+từ chối nội dung xung đột. 25 test P4 đã pass bằng fixture; chưa có xác nhận runtime trên một
+cửa sổ Gold/action thật đủ 34 phiên và chưa mở signal/paper gate.
+
+**P4 engineering follow-up 2026-12-03:** bổ sung kiểm tra Gold/action toàn
+universe; sửa backtest dùng volume phiên đã biết thay cho volume ngày fill;
+thêm risk gate với ngưỡng tường minh, rehearsal dùng cùng rule và migration
+ledger audit chỉ nhận event `research_only`. Migration đã qua apply/rollback/
+reapply cùng replay/seal/tamper drill trên PostgreSQL tạm. 44 test P4 pass.
+Paper pilot và P4 release vẫn no-go vì P3 gate, giả định owner/reviewer và
+thời gian paper thực tế chưa đạt. Bản [đề xuất giả định P4](p4-owner-policy-proposal.md)
+đang chờ product/risk owner và reviewer quyết định; các con số trong đó chưa
+được dùng để mở runtime.
+
+**P4 owner decision 2026-12-05:** owner duyệt nguyên đề xuất giả định cho
+paper rehearsal, decision `P4-OWNER-2026-12-05-01`; cấu hình máy đọc được tại
+`packages/pipeline/src/stock_pipeline/p4/p4_owner_policy.json`. Reviewer độc
+lập, đặc tả action/delisting, P3 gate và 12 tuần paper vẫn pending; policy
+không bật publisher, broker order hay paper pilot.
+
+**P4 acceptance audit 2026-12-05:** [biên bản NO-GO](p4-acceptance-2026-12-05.md)
+ghi nhận owner đã duyệt giả định rehearsal nhưng audit manifest P3 cũ vẫn có
+4 blocker, PR P2/P3 chưa tích hợp, reviewer và 12 tuần paper chưa có bằng
+chứng. 47 test P4 pass; kiểm thử không thay thế các gate dữ liệu/thời gian.
 
 ### Quy ước branch theo pha
 
-Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu của pha đó đạt. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
+Mỗi pha được triển khai trên một branch riêng, tạo từ `main` hoặc branch của pha trước sau khi gate được phê duyệt. Tên branch dùng mẫu `upr/p<phase>-<muc-tieu-ngan>`; chỉ merge khi toàn bộ tiêu chí nghiệm thu thuộc phạm vi PR đạt. PR chuẩn bị song song phải ghi rõ giới hạn và giữ gate phụ thuộc đóng; merge mã kỹ thuật không đồng nghĩa nghiệm thu pilot. Không dùng branch pha mới để sửa trực tiếp công việc của pha trước.
 
 | Pha | Branch chính | Điểm bắt đầu | Điều kiện merge |
 | --- | --- | --- | --- |
@@ -81,11 +179,29 @@ Mỗi pha được triển khai trên một branch riêng, tạo từ `main` ho�
 | P0 Baseline & security | `upr/p0-foundation` | Tag/commit preflight đã xác nhận | Secrets, repository hygiene, CI và smoke test đạt gate |
 | P1 Data contract & storage | `upr/p1-data-contract` | `main` sau P0 | Contract, migrations, quality gate và replay test đạt |
 | P2 Streaming & orchestration | `upr/p2-streaming` | `main` sau P1 | Checkpoint/recovery/idempotency và DAG schedule đạt |
-| P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau P1; chỉ ghép P2 khi cần runtime | Walk-forward, baseline, lineage và promotion gate đạt |
+| P3 Preflight | `upr/p3-preflight` | `main` sau P1 | Chốt hợp đồng dữ liệu/đánh giá và inventory có kết quả rõ ràng |
+| P3 ML correctness & evaluation | `upr/p3-ml-validation` | `main` sau khi P3 preflight merge; có thể stack trên preflight khi chờ review; chỉ ghép P2 khi cần sink | Walk-forward, baseline, lineage và promotion gate đạt |
+| P4 Preflight | `upr/p4-preflight` | Stack trên P3 PR #8 để review hợp đồng; không merge trước khi các phụ thuộc đạt | Chốt nguồn dữ liệu, time cutoff, signal/risk/backtest contract và owner decisions cần thiết |
 | P4 Signal, risk & backtest | `upr/p4-signal-backtest` | `main` sau P3 | Backtest/review/paper-risk gate đạt |
-| P5 Product & observability | `upr/p5-pilot-operations` | `main` sau P2–P4 | UAT, monitoring, backup/restore và pilot go/no-go đạt |
+| P5 Preflight | `upr/p5-preflight` | Stack độc lập trên baseline hiện tại để chuẩn bị song song | Hợp đồng health, dashboard vận hành và danh sách điều kiện pilot có bằng chứng. Xem [P5 preflight](p5-preflight.md). |
+| P5 Product & observability | `upr/p5-pilot-operations` | Preflight + `main` sau P2; owner yêu cầu triển khai song song P3–P4 | Mã kỹ thuật qua CI/review; pilot chỉ đóng sau tích hợp P3–P4, UAT và go/no-go |
 
 Mỗi branch pha phải có: issue/decision record liên kết, checklist phạm vi, test evidence và rollback commit. Khi cần sửa khẩn cấp sau merge, dùng `upr/fix-<muc-tieu>` từ `main`, không mở lại branch pha đã merge.
+
+**P5 triển khai 2026-12-06:** API có phiên bản/phân quyền, alert PostgreSQL
+và worker EOD, dashboard freshness, monitoring và backup/restore đã có
+bằng chứng local. Xem [P5 implementation](p5-implementation.md) và
+[runbook](p5-operations.md). Forecast/signal vẫn bị chặn; nghiệm thu pilot
+còn phụ thuộc P3/P4, reviewer, UAT và DR toàn hệ thống.
+
+**Sau P5:** không có P6 bắt buộc trong roadmap này. Tiếp tục đóng gate
+P3/P4 còn mở, tích hợp và nghiệm thu pilot, sau đó chuyển sang vận hành/bảo
+trì. Provider trả phí, scale hoặc broker thuộc phạm vi mới cần review riêng.
+
+**Tích hợp P3–P5:** nhánh `upr/p3-p5-integration` ghép mã các pha trên một
+baseline để kiểm thử, đồng thời giữ release gates đóng. Quyết định xung đột,
+thứ tự migration và điều kiện nghiệm thu còn lại nằm trong
+[integration record](p3-p5-integration.md).
 
 ---
 

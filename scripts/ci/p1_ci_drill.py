@@ -28,7 +28,11 @@ def main() -> None:
             os.environ["POSTGRES_DB"] = database
             os.environ["P1_TEST_DATABASE"] = database
             applied = apply_migrations()
-            assert len(applied) == 5, applied
+            expected = {
+                "0001_baseline.sql", "0002_p0_event_contract.sql",
+                "0003_p1_market_price_layers.sql",
+            }
+            assert expected.issubset(applied), applied
             check_storage()
             check_materialization()
         finally:

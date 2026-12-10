@@ -54,6 +54,8 @@ Prerequisites: Docker with Compose v2, Python 3.12 and Node.js 22.
 ```bash
 cp .env.example .env
 # Replace every placeholder secret in .env before starting services.
+python scripts/p5_provision_access.py --directory secrets/dashboard --user-id research-user --days 7
+mkdir -p backups/p5-operations
 
 docker compose --env-file .env up -d postgres zookeeper kafka redis
 PYTHONPATH=packages/pipeline/src python scripts/migrate.py up
@@ -110,6 +112,13 @@ an error instead of fabricated ticker, price, confidence or portfolio values.
 
 The legacy Dash UI under `src/dashboard/` is frozen. The supported product UI
 is `apps/web/`.
+
+Private routes use operator-issued bearer identities and owner scopes under
+`/api/v1`. Price alerts persist in PostgreSQL and run against passed EOD Gold.
+Model output stays blocked until P3/P4 release gates pass. Provisioning,
+monitoring and verified database backups are documented in the
+[P5 runbook](docs/p5-operations.md), with current
+[implementation and acceptance evidence](docs/p5-implementation.md).
 
 ## Validation
 

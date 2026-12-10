@@ -6,6 +6,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    user: "${P5_API_UID:-1000}:${P5_API_GID:-1000}"
+    secrets:
+      - dashboard_principals
+    volumes:
+      - dashboard_operations:/app/ops:ro
     environment:
       PIPELINE_ENV: pilot
       POSTGRES_HOST: ${POSTGRES_HOST:?set POSTGRES_HOST}
@@ -17,6 +22,9 @@ services:
       REDIS_PORT: ${REDIS_PORT:-6379}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?set KAFKA_BOOTSTRAP_SERVERS}
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:?set CORS_ALLOW_ORIGINS}
+      DASHBOARD_PRINCIPALS_FILE: /run/secrets/dashboard_principals
+      TICKERS: ${TICKERS:-}
+      P5_BACKUP_STATUS_FILE: /app/ops/backup-status.json
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 15s
@@ -43,5 +51,15 @@ services:
       retries: 5
     restart: unless-stopped
 
-# Pilot intentionally contains no bind mounts or mutable build context. Images
-# must be published with an immutable Git SHA after CI gates pass.
+secrets:
+  dashboard_principals:
+    file: ${DASHBOARD_PRINCIPALS_PATH:?set path to hashed dashboard identities}
+
+volumes:
+  dashboard_operations:
+    external: true
+    name: ${P5_OPERATIONS_VOLUME:?set preprovisioned operations evidence volume}
+
+# No source mounts or mutable build context. Runtime identities are a Compose
+# secret; the operations volume must be populated by verified backup/monitor jobs.
+# Publish images with an immutable Git SHA only after release gates pass.

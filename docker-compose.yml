@@ -209,7 +209,9 @@ services:
     command:
       - |
         for topic in market_price_raw market_price_validated market_price_dlq; do
-          if [ "$$topic" = market_price_dlq ]; then retention=2592000000; else retention=604800000; fi
+          if [ "$$topic" = market_price_dlq ]; then retention=2592000000;
+          elif [ "$$topic" = market_price_validated ]; then retention=${P2_VALIDATED_RETENTION_MS:-15552000000};
+          else retention=604800000; fi
           kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists \
             --topic "$$topic" --partitions 3 --replication-factor 1 \
             --config "retention.ms=$$retention"
@@ -238,6 +240,66 @@ services:
         condition: service_healthy
       market-price-topics:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  p3-eod-evidence:
+    profiles: ["p3"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P3_EVIDENCE_UID:-1000}:${P3_EVIDENCE_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      KAFKA_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./packages/pipeline/src:/app/packages/pipeline/src:ro
+      - ./backups:/out:rw
+    entrypoint: ["python", "/app/scripts/p3_collect_eod.py"]
+    command: ["--output-dir", "/out/p3-actions", "--manifest-dir", "/out/p3-daily-manifests", "--status-file", "/out/p3-collection-status.json", "--evidence-only", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p3_evidence_health.py", "--status-file", "/out/p3-collection-status.json"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
+  p3-evidence-telegram:
+    profiles: ["p3-alert"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P3_EVIDENCE_UID:-1000}:${P3_EVIDENCE_GID:-1000}"
+    environment:
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./packages/pipeline/src:/app/packages/pipeline/src:ro
+      - ./backups:/out:rw
+      - ./secrets/p3-telegram-bot-token:/run/secrets/p3-telegram-bot-token:ro
+    entrypoint: ["python", "/app/scripts/p3_telegram_watchdog.py"]
+    command: ["--status-file", "/out/p3-collection-status.json", "--state-file", "/out/p3-telegram-watchdog-state.json", "--token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}"]
+    restart: unless-stopped
+
+  p3-local-backup:
+    profiles: ["p3-local-backup"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P3_EVIDENCE_UID:-1000}:${P3_EVIDENCE_GID:-1000}"
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./backups:/out:ro
+      - ${P3_LOCAL_BACKUP_DIR:-../p3-local-backups}:/backup:rw
+    entrypoint: ["python", "/app/scripts/p3_local_backup_cycle.py"]
+    command: ["--source", "/out", "--destination", "/backup", "--loop", "--interval-seconds", "300"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p3_local_backup_cycle.py", "--source", "/out", "--destination", "/backup", "--check"]
+      interval: 5m
+      timeout: 30s
+      retries: 2
+      start_period: 2m
     restart: unless-stopped
 
   # ---------------------------
@@ -468,6 +530,7 @@ services:
   # Dashboard Backend (FastAPI)
   # ---------------------------
   dashboard-backend:
+    user: "${P5_API_UID:-1000}:${P5_API_GID:-1000}"
     image: stock-api:${IMAGE_TAG:-dev}
     build:
       context: .
@@ -487,12 +550,17 @@ services:
       - KAFKA_BOOTSTRAP_SERVERS=kafka:29092
       - CORS_ALLOW_ORIGINS=${CORS_ALLOW_ORIGINS:-http://localhost,http://localhost:5173}
       - MODEL_REPORT_DIR=/app/artifacts/model-reports
+      - DASHBOARD_PRINCIPALS_FILE=/app/access/principals.json
+      - TICKERS=${TICKERS:-}
+      - P5_BACKUP_STATUS_FILE=/app/ops/backup-status.json
       - PIPELINE_ENV=${PIPELINE_ENV:-dev}
     volumes:
       - ./src:/app/src
       - ./packages/pipeline/src:/app/packages/pipeline/src:ro
       - ./services/api:/app/services/api
       - ./artifacts:/app/artifacts:ro
+      - ./secrets/dashboard/identities:/app/access:ro
+      - ./backups/p5-operations:/app/ops:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -509,6 +577,123 @@ services:
   # ---------------------------
   # Dashboard Frontend (Vite/React)
   # ---------------------------
+  dashboard-backup:
+    profiles: ["p5"]
+    image: stock-backup:${IMAGE_TAG:-dev}
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backup/Dockerfile
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups/p5-operations:/out:rw
+    command: ["--directory", "/out"]
+
+  dashboard-backup-scheduler:
+    extends:
+      service: dashboard-backup
+    command: ["--directory", "/out", "--interval-hours", "12"]
+    restart: unless-stopped
+
+  p5-backup-capacity:
+    profiles: ["p5-ops"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./backups/p5-operations:/database:ro
+      - ./backups/p5-operations:/out:rw
+      - ${P3_LOCAL_BACKUP_DIR:-../p3-local-backups}:/p3:ro
+      - ./backups/p2-recovery:/p2:ro
+    entrypoint: ["python", "/app/scripts/p5_backup_capacity.py"]
+    command: ["--database-dir", "/database", "--p3-dir", "/p3", "--p2-dir", "/p2", "--status-file", "/out/backup-capacity-status.json", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p5_backup_capacity.py", "--status-file", "/out/backup-capacity-status.json", "--check"]
+      interval: 10m
+      timeout: 15s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
+  p2-coordinated-backup:
+    profiles: ["p2-backup"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/p2-backup/Dockerfile
+    image: stock-p2-backup:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups/p2-recovery:/out:rw
+      - spark_checkpoints:/checkpoints:ro
+      - ./packages/pipeline/src/stock_pipeline/ingestion/schema/market_price_v1.avsc:/contract/market_price_v1.avsc:ro
+    command: ["--destination", "/out", "--checkpoint", "/checkpoints/market-price-v1/${PIPELINE_ENV:-dev}", "--bootstrap", "kafka:29092", "--registry-url", "http://schema-registry:8081", "--contract", "/contract/market_price_v1.avsc", "--environment", "${PIPELINE_ENV:-dev}", "--retention-ms", "${P2_VALIDATED_RETENTION_MS:-15552000000}", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p2_coordinated_backup.py", "--destination", "/out", "--check"]
+      interval: 30m
+      timeout: 2m
+      retries: 2
+      start_period: 15m
+    restart: unless-stopped
+
+  p5-ops-telegram:
+    profiles: ["p5-ops"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      PYTHONPATH: /app/packages/pipeline/src:/app
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./backups/p5-operations:/out:rw
+      - ./backups/p2-recovery:/p2:ro
+      - ./secrets/p3-telegram-bot-token:/run/secrets/p3-telegram-bot-token:ro
+      - ./secrets/dashboard/access-token.txt:/run/secrets/p5-ops-access-token:ro
+    entrypoint: ["python", "/app/scripts/p5_telegram_watchdog.py"]
+    command: ["--operations-url", "http://dashboard-backend:8000/api/v1/operations", "--dashboard-token-file", "/run/secrets/p5-ops-access-token", "--bot-token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}", "--capacity-file", "/out/backup-capacity-status.json", "--p2-backup-status-file", "/p2/p2-backup-status.json", "--state-file", "/out/p5-telegram-watchdog-state.json", "--health-file", "/out/p5-telegram-watchdog-health.json"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p5_telegram_watchdog.py", "--health-file", "/out/p5-telegram-watchdog-health.json", "--check-health"]
+      interval: 5m
+      timeout: 15s
+      retries: 2
+      start_period: 2m
+    restart: unless-stopped
+
+  dashboard-monitor:
+    profiles: ["p5"]
+    image: stock-market-price:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      PIPELINE_ENV: ${PIPELINE_ENV:-dev}
+      P2_CHECKPOINT_DIR: /checkpoints/market-price-v1/${PIPELINE_ENV:-dev}
+      TICKERS: ${TICKERS:-}
+      PYTHONPATH: /workspace/packages/pipeline/src
+    volumes:
+      - ./packages/pipeline/src:/workspace/packages/pipeline/src:ro
+      - ./scripts:/workspace/scripts:ro
+      - ./backups/p5-operations:/out:rw
+      - spark_checkpoints:/checkpoints:ro
+    entrypoint: ["python", "/workspace/scripts/p5_collect_operations.py"]
+    command: ["--directory", "/out"]
+    restart: unless-stopped
+
   dashboard-frontend:
     image: stock-web:${IMAGE_TAG:-dev}
     build:

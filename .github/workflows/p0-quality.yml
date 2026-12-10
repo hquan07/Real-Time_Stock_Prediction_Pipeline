@@ -32,6 +32,13 @@ jobs:
           ./scripts/ci/check_secrets.sh
           python -m compileall -q packages/pipeline/src src services scripts tests orchestration
           python scripts/ci/validate_structured_files.py
+          python scripts/p3_backup_cycle.py --help
+          python scripts/p3_s3_backup.py --help
+          python scripts/p3_local_backup_cycle.py --help
+          python scripts/p2_recovery_topic.py --help
+          python -m scripts.p2_coordinated_backup --help
+          python scripts/p5_backup_capacity.py --help
+          python -m scripts.p5_telegram_watchdog --help
           ruff check --select E9,F63,F7,F82 packages/pipeline/src src services scripts tests orchestration
           docker compose --env-file .env.example config --quiet
       - name: Run unit tests
@@ -47,6 +54,7 @@ jobs:
           pip-audit -r requirements-base.txt
           pip-audit -r services/api/requirements.txt
           pip-audit -r requirements-market-price.txt
+          pip-audit -r requirements-ml-p3.lock
 
   migrations:
     runs-on: ubuntu-latest
@@ -93,6 +101,15 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: test-only-placeholder
         run: python scripts/ci/p1_ci_drill.py
+      - name: Verify P4 rehearsal ledger integrity
+        env:
+          PYTHONPATH: packages/pipeline/src
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: stockdb
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-only-placeholder
+        run: python scripts/ci/check_p4_rehearsal_ledger.py
 
   spark-runtime:
     runs-on: ubuntu-latest
@@ -140,6 +157,23 @@ jobs:
           assert m.schedule_interval is None;
           assert a.is_paused_upon_creation and m.is_paused_upon_creation;
           assert set(a.task_ids) == {'select_session','publish_eod','check_quality','check_materialization'}"
+  ml-p3-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build locked P3 runtime
+        run: docker build --tag stock-p3-ml:${{ github.sha }} --file infrastructure/docker/ml-p3/Dockerfile .
+      - name: Smoke candidate and inference entrypoints
+        run: |
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_create_candidates.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_registry.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_gate_audit.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_historical_rehearsal.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_nested_research_probe.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_freeze_verified_development.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_monitor.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python scripts/p3_prospective.py --help
+          docker run --rm stock-p3-ml:${{ github.sha }} python -m stock_pipeline.cli.inference --help
 
   frontend:
     runs-on: ubuntu-latest
@@ -161,17 +195,63 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
       - name: Build dashboard images
         run: |
           docker build --tag stock-api:${{ github.sha }} --file infrastructure/docker/app/Dockerfile .
           docker build --tag stock-web:${{ github.sha }} --file infrastructure/docker/frontend/Dockerfile .
           docker build --tag stock-market-price:${{ github.sha }} --file infrastructure/docker/market-price/Dockerfile .
+          docker build --tag stock-backup:${{ github.sha }} --file infrastructure/docker/backup/Dockerfile .
+      - name: Smoke P3 action capture entrypoint
+        run: >-
+          docker run --rm --volume "$PWD:/workspace:ro"
+          --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
+          stock-market-price:${{ github.sha }}
+          python scripts/p3_capture_actions.py --help
+      - name: Smoke P4 holding accounting entrypoint
+        run: >-
+          docker run --rm --volume "$PWD:/workspace:ro"
+          --workdir /workspace --env PYTHONPATH=/workspace/packages/pipeline/src
+          stock-market-price:${{ github.sha }}
+          python scripts/p4_account_holding.py --help
       - name: Verify API image excludes build tooling
         run: >-
           docker run --rm stock-api:${{ github.sha }} python -c
           "from importlib.util import find_spec;
           assert find_spec('pip') is None;
           assert find_spec('setuptools') is None"
+      - name: Verify private dashboard API and backup restore
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          P5_TEST_DIR: /tmp/p5-ci-test
+        run: |
+          python scripts/ci/p5_test_identities.py
+          export P5_TEST_UID="$(id -u)" P5_TEST_GID="$(id -g)"
+          docker compose -p p5-ci-test -f infrastructure/compose/p5-test.yml up -d --wait postgres redis dashboard-backend web
+          docker compose -p p5-ci-test -f infrastructure/compose/p5-test.yml exec -T dashboard-backend python -c 'from stock_pipeline.db.migrations import apply_migrations; print(apply_migrations())'
+          docker compose -p p5-ci-test -f infrastructure/compose/p5-test.yml exec -T dashboard-backend python /workspace/scripts/ci/p5_api_drill.py
+          docker compose -p p5-ci-test -f infrastructure/compose/p5-test.yml run --rm --no-deps backup
+      - name: Verify private dashboard browser journeys
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          P5_TEST_DIR: /tmp/p5-ci-test
+        run: |
+          npm ci --prefix apps/web
+          (cd apps/web && npx playwright install --with-deps chromium)
+          export P5_TEST_UID="$(id -u)" P5_TEST_GID="$(id -g)"
+          export P5_TEST_URL="http://$(docker compose -p p5-ci-test -f infrastructure/compose/p5-test.yml port web 8080)"
+          node scripts/ci/p5_browser_smoke.cjs
+          python scripts/ci/p5_failure_drill.py --project p5-ci-test --compose-file infrastructure/compose/p5-test.yml
+      - name: Stop private dashboard test stack
+        if: always()
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          P5_TEST_DIR: /tmp/p5-ci-test
+        run: docker compose -p p5-ci-test -f infrastructure/compose/p5-test.yml down --volumes
       - name: Scan API image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -196,6 +276,14 @@ jobs:
           exit-code: "1"
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+      - name: Scan backup image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: stock-backup:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
       - name: Smoke test dashboard stack
         env:
           IMAGE_TAG: ${{ github.sha }}
@@ -209,3 +297,22 @@ jobs:
       - name: Stop smoke stack
         if: always()
         run: docker compose --env-file .env.example down --volumes
+
+  p2-backup-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PostgreSQL 15 backup runtime
+        run: docker build --tag stock-p2-backup:${{ github.sha }} --file infrastructure/docker/p2-backup/Dockerfile .
+      - name: Smoke coordinated backup entrypoint
+        run: |
+          docker run --rm stock-p2-backup:${{ github.sha }} --destination /tmp/unused --help
+          docker run --rm --entrypoint pg_dump stock-p2-backup:${{ github.sha }} --version
+      - name: Scan P2 backup image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: stock-p2-backup:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true

@@ -1,0 +1,11 @@
+{
+  "version": "p3-fixed-verified-development-20261207-v1",
+  "registered_at": "2026-12-07",
+  "first_session": "2026-12-07",
+  "last_development_session": "2027-02-05",
+  "holdout_first_session": "2027-02-08",
+  "planned_holdout_sessions": 30,
+  "feature_contract_version": "p3-price-only-features-v1",
+  "models": ["ridge", "random_forest"],
+  "purpose": "future_point_in_time_development_only"
+}
