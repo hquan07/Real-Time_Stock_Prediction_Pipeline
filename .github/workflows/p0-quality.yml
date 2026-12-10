@@ -36,6 +36,7 @@ jobs:
           python scripts/p3_s3_backup.py --help
           python scripts/p3_local_backup_cycle.py --help
           python scripts/p2_recovery_topic.py --help
+          python -m scripts.p2_coordinated_backup --help
           python scripts/p5_backup_capacity.py --help
           python -m scripts.p5_telegram_watchdog --help
           ruff check --select E9,F63,F7,F82 packages/pipeline/src src services scripts tests orchestration
@@ -296,3 +297,22 @@ jobs:
       - name: Stop smoke stack
         if: always()
         run: docker compose --env-file .env.example down --volumes
+
+  p2-backup-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build PostgreSQL 15 backup runtime
+        run: docker build --tag stock-p2-backup:${{ github.sha }} --file infrastructure/docker/p2-backup/Dockerfile .
+      - name: Smoke coordinated backup entrypoint
+        run: |
+          docker run --rm stock-p2-backup:${{ github.sha }} --destination /tmp/unused --help
+          docker run --rm --entrypoint pg_dump stock-p2-backup:${{ github.sha }} --version
+      - name: Scan P2 backup image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: stock-p2-backup:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true

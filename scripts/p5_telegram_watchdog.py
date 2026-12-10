@@ -41,9 +41,23 @@ def operations_alerts(url: str, token_file: Path) -> list[str]:
 
 
 def current_alerts(url: str, token_file: Path, capacity_file: Path,
-                   *, now: datetime) -> list[str]:
+                   *, now: datetime, p2_status_file: Path | None = None) -> list[str]:
     capacity = check_status(capacity_file, now=now)
-    return sorted(set(operations_alerts(url, token_file) + capacity["alerts"]))
+    p2_alerts = p2_backup_alerts(p2_status_file, now=now) if p2_status_file else []
+    return sorted(set(operations_alerts(url, token_file) + capacity["alerts"] + p2_alerts))
+
+
+def p2_backup_alerts(path: Path, *, now: datetime) -> list[str]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        stamp = datetime.fromisoformat(payload["checked_at"])
+        if (payload.get("schema") != "p2-coordinated-backup-v1"
+                or payload.get("status") != "verified" or stamp.tzinfo is None
+                or not timedelta(0) <= now - stamp <= timedelta(hours=14)):
+            raise ValueError("P2 backup status invalid")
+        return []
+    except (OSError, ValueError, KeyError, TypeError):
+        return ["p2_backup_unverified"]
 
 
 def health(path: Path, *, now: datetime) -> dict:
@@ -66,6 +80,7 @@ def main() -> int:
     parser.add_argument("--bot-token-file", type=Path)
     parser.add_argument("--chat-id")
     parser.add_argument("--capacity-file", type=Path)
+    parser.add_argument("--p2-backup-status-file", type=Path)
     parser.add_argument("--state-file", type=Path)
     parser.add_argument("--health-file", type=Path, required=True)
     parser.add_argument("--interval-seconds", type=int, default=300)
@@ -77,13 +92,15 @@ def main() -> int:
         print(json.dumps(report, sort_keys=True))
         return 0 if report["status"] == "ok" else 2
     if (not all((args.operations_url, args.dashboard_token_file,
-                 args.bot_token_file, args.chat_id, args.capacity_file, args.state_file))
+                 args.bot_token_file, args.chat_id, args.capacity_file,
+                 args.p2_backup_status_file, args.state_file))
             or args.interval_seconds < 30):
         parser.error("operations, token, chat, capacity and state arguments are required")
     while True:
         now = datetime.now(timezone.utc)
         alerts = current_alerts(args.operations_url, args.dashboard_token_file,
-                                args.capacity_file, now=now)
+                                args.capacity_file, now=now,
+                                p2_status_file=args.p2_backup_status_file)
         try:
             outcome = notify_transition(
                 {"alerts": alerts}, args.state_file,

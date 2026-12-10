@@ -1,4 +1,4 @@
-"""Export or restore a complete P2 Kafka topic for an isolated checkpoint drill."""
+"""Export or restore the retained P2 Kafka suffix for an isolated checkpoint drill."""
 
 from __future__ import annotations
 
@@ -38,11 +38,13 @@ def verify_export(directory: Path) -> tuple[dict, list[dict]]:
     if records_file.is_symlink() or digest(records_file) != manifest.get("records_sha256"):
         raise ValueError("P2 topic records checksum differs")
     bounds = {int(key): value for key, value in manifest["partitions"].items()}
-    if not bounds or any(value.get("beginning") != 0 or
-                         not isinstance(value.get("end"), int) or value["end"] < 0
+    if not bounds or any(not isinstance(value.get("beginning"), int) or
+                         value["beginning"] < 0 or
+                         not isinstance(value.get("end"), int) or
+                         value["end"] < value["beginning"]
                          for value in bounds.values()):
-        raise ValueError("P2 topic export must start at offset zero")
-    expected = {partition: 0 for partition in bounds}
+        raise ValueError("P2 topic export bounds are invalid")
+    expected = {partition: value["beginning"] for partition, value in bounds.items()}
     records = []
     with records_file.open(encoding="utf-8") as stream:
         for line in stream:
@@ -78,16 +80,14 @@ def export_topic(directory: Path, bootstrap: str, retention_ms: int) -> dict:
         tps = [TopicPartition(TOPIC, partition) for partition in sorted(partitions)]
         beginning = consumer.beginning_offsets(tps)
         end = consumer.end_offsets(tps)
-        if any(beginning[tp] != 0 for tp in tps):
-            raise ValueError("P2 topic is truncated; exact checkpoint restore is unavailable")
         directory.mkdir(parents=True, mode=0o700)
         records_file = directory / "records.jsonl"
         count = 0
         with records_file.open("x", encoding="utf-8") as stream:
             for tp in tps:
                 consumer.assign([tp])
-                consumer.seek(tp, 0)
-                next_offset = 0
+                consumer.seek(tp, beginning[tp])
+                next_offset = beginning[tp]
                 deadline = time.monotonic() + 60
                 while next_offset < end[tp]:
                     messages = consumer.poll(timeout_ms=1000, max_records=500).get(tp, [])
@@ -113,7 +113,7 @@ def export_topic(directory: Path, bootstrap: str, retention_ms: int) -> dict:
             raise ValueError("P2 topic moved during export")
         manifest = {
             "schema": SCHEMA, "topic": TOPIC, "retention_ms": retention_ms,
-            "partitions": {str(tp.partition): {"beginning": 0, "end": end[tp]} for tp in tps},
+            "partitions": {str(tp.partition): {"beginning": beginning[tp], "end": end[tp]} for tp in tps},
             "record_count": count, "records_sha256": digest(records_file),
         }
         with (directory / "manifest.json").open("x", encoding="utf-8") as stream:
@@ -144,6 +144,17 @@ def restore_topic(directory: Path, bootstrap: str) -> dict:
     producer = KafkaProducer(bootstrap_servers=bootstrap, acks="all", retries=3,
                              max_in_flight_requests_per_connection=1)
     try:
+        # Retention may have removed old records. Pad only the disposable target
+        # so the retained suffix and the copied Spark checkpoint keep their
+        # original offsets. A pre-retention replay is unavailable.
+        for partition, bounds in sorted(manifest["partitions"].items(), key=lambda item: int(item[0])):
+            for _ in range(bounds["beginning"]):
+                result = producer.send(
+                    TOPIC, partition=int(partition), key=b"p2-recovery-padding",
+                    value=b"", headers=[("p2_recovery_padding", b"true")],
+                ).get(timeout=30)
+            if bounds["beginning"] and result.offset != bounds["beginning"] - 1:
+                raise ValueError("Restored Kafka padding offset differs")
         for record in records:
             result = producer.send(
                 TOPIC, key=_decoded(record["key"]), value=_decoded(record["value"]),
@@ -179,7 +190,7 @@ def verify_target(directory: Path, bootstrap: str, *, allow_appended: bool = Fal
                 raise ValueError("Restored Kafka topic bounds differ from source")
         for tp in tps:
             consumer.assign([tp])
-            consumer.seek(tp, 0)
+            consumer.seek(tp, manifest["partitions"][str(tp.partition)]["beginning"])
             expected = by_partition[tp.partition]
             index = 0
             deadline = time.monotonic() + 60
@@ -191,7 +202,8 @@ def verify_target(directory: Path, bootstrap: str, *, allow_appended: bool = Fal
                     continue
                 for message in batch:
                     if index >= len(expected):
-                        if allow_appended and message.offset >= len(expected):
+                        if (allow_appended and message.offset >=
+                                manifest["partitions"][str(tp.partition)]["end"]):
                             continue
                         raise ValueError("Restored Kafka topic contains unexpected records")
                     record = expected[index]

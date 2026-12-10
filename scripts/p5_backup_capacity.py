@@ -17,6 +17,7 @@ MIN_FREE_BYTES = 10 * 1024**3
 MIN_FREE_FRACTION = 0.10
 DB_REVIEW_DAYS = 30
 P3_REVIEW_DAYS = 180
+P2_REVIEW_DAYS = 180
 
 
 def inspect(directory: Path, *, suffix: str, now: datetime,
@@ -40,12 +41,18 @@ def inspect(directory: Path, *, suffix: str, now: datetime,
     }
 
 
-def assess(database: Path, p3: Path, *, now: datetime) -> dict:
+def assess(database: Path, p3: Path, *, now: datetime,
+           p2: Path | None = None) -> dict:
     alerts = []
     try:
         db = inspect(database, suffix=".dump", now=now, review_days=DB_REVIEW_DAYS)
         evidence = inspect(p3, suffix="bundle", now=now, review_days=P3_REVIEW_DAYS)
-        for name, value in (("database", db), ("p3", evidence)):
+        p2_bundle = (inspect(p2, suffix="bundle", now=now,
+                             review_days=P2_REVIEW_DAYS) if p2 else None)
+        sources = [("database", db), ("p3", evidence)]
+        if p2_bundle is not None:
+            sources.append(("p2", p2_bundle))
+        for name, value in sources:
             if value["free_bytes"] < MIN_FREE_BYTES or value["free_fraction"] < MIN_FREE_FRACTION:
                 alerts.append(f"{name}_backup_disk_low")
             if value["review_due"]:
@@ -53,13 +60,14 @@ def assess(database: Path, p3: Path, *, now: datetime) -> dict:
             if not value["count"]:
                 alerts.append(f"{name}_backup_missing")
     except (OSError, ValueError):
-        db, evidence = None, None
+        db, evidence, p2_bundle = None, None, None
         alerts.append("backup_capacity_unavailable")
     return {"schema": SCHEMA, "checked_at": now.isoformat(),
             "status": "alert" if alerts else "ok", "alerts": sorted(set(alerts)),
-            "database": db, "p3": evidence,
+            "database": db, "p3": evidence, "p2": p2_bundle,
             "policy": {"database_review_after_days": DB_REVIEW_DAYS,
                        "p3_review_after_days": P3_REVIEW_DAYS,
+                       "p2_review_after_days": P2_REVIEW_DAYS,
                        "minimum_free_bytes": MIN_FREE_BYTES,
                        "minimum_free_fraction": MIN_FREE_FRACTION,
                        "auto_delete": False}}
@@ -97,6 +105,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database-dir", type=Path)
     parser.add_argument("--p3-dir", type=Path)
+    parser.add_argument("--p2-dir", type=Path)
     parser.add_argument("--status-file", type=Path, required=True)
     parser.add_argument("--interval-seconds", type=int, default=3600)
     mode = parser.add_mutually_exclusive_group()
@@ -110,7 +119,8 @@ def main() -> int:
     if not args.database_dir or not args.p3_dir or args.interval_seconds < 300:
         parser.error("database-dir, p3-dir and interval of at least 300 seconds are required")
     while True:
-        report = assess(args.database_dir, args.p3_dir, now=datetime.now(timezone.utc))
+        report = assess(args.database_dir, args.p3_dir, now=datetime.now(timezone.utc),
+                        p2=args.p2_dir)
         write_status(args.status_file, report)
         print(json.dumps({"status": report["status"], "alerts": report["alerts"]}),
               flush=True)

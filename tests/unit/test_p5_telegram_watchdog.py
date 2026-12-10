@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from scripts.p3_telegram_watchdog import notify_transition
 from scripts.p5_backup_capacity import SCHEMA, write_status
-from scripts.p5_telegram_watchdog import current_alerts, health, HEALTH_SCHEMA
+from scripts.p5_telegram_watchdog import current_alerts, health, HEALTH_SCHEMA, p2_backup_alerts
 
 
 class Response(io.BytesIO):
@@ -61,6 +61,16 @@ class P5TelegramWatchdogTest(unittest.TestCase):
                                 "checked_at": "2020-01-01T00:00:00+00:00",
                                 "status": "unchanged", "alerts": []})
             self.assertEqual(health(path, now=datetime.now(timezone.utc))["status"], "alert")
+
+    def test_missing_p2_backup_routes_a_single_alert(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = datetime.now(timezone.utc)
+            status = root / "p2-backup-status.json"
+            self.assertEqual(p2_backup_alerts(status, now=now), ["p2_backup_unverified"])
+            write_status(status, {"schema": "p2-coordinated-backup-v1",
+                                  "status": "verified", "checked_at": now.isoformat()})
+            self.assertEqual(p2_backup_alerts(status, now=now), [])
 
 
 if __name__ == "__main__":

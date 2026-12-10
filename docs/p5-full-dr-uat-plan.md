@@ -10,9 +10,15 @@ A [scoped component drill on 2026-12-08](p5-component-recovery-drill-20261208.md
 restored PostgreSQL and P3 evidence, copied and checked P2 checkpoint files,
 and exercised the private API and dependency recovery. A later
 [isolated Kafka/checkpoint drill](p2-kafka-checkpoint-recovery-20261209.md)
-resumed Spark without duplicate sink materialization. Repeatable synchronized
-snapshots, model/registry restore, paper replay, owner UAT and full-system
+resumed Spark without duplicate sink materialization. Model/registry restore,
+paper replay, owner UAT and full-system
 RPO/RTO remain open.
+
+A [12-hour P2 backup cycle and isolated restore on 2026-12-10](p2-coordinated-backup-20261210.md)
+now automate the quiet-point Kafka/checkpoint/PostgreSQL bundle. The bundle
+retains the source's Kafka retention boundary, so records already expired
+before capture cannot be replayed. Model/registry and P4 paper state are
+still outside this P2 component bundle.
 
 ## Recovery inventory and order
 

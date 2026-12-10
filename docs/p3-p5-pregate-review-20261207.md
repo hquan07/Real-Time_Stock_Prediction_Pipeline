@@ -25,3 +25,8 @@ Update 2026-12-09: the [P2 Kafka/checkpoint drill](p2-kafka-checkpoint-recovery-
 passed on an isolated broker/Spark stack. The [P4 reviewer handoff](p4-review-readiness-20261209.md)
 and [P5 technical UAT rehearsal](p5-uat-rehearsal-20261209.md) now pin the
 remaining human and data decisions; neither is an acceptance sign-off.
+
+Update 2026-12-10: [automated P2 quiet-point bundles](p2-coordinated-backup-20261210.md)
+and a second isolated Kafka/checkpoint/DB restore passed. The remaining P5
+recovery work is model/registry plus paper-ledger reconciliation in one pinned
+run, acceptable RPO/RTO, owner UAT and independent review.

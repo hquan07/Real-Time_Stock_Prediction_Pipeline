@@ -66,6 +66,14 @@ channel. P2/P5 operations routing and same-host backup capacity monitoring
 were activated on 2026-12-09; the Telegram API acknowledged a separate
 alert/recovery delivery drill. Owner receipt confirmation and named on-call
 handoff remain open.
+
+Update 2026-12-10: the [P2 coordinated backup](p2-coordinated-backup-20261210.md)
+now runs every 12 hours with quiet-point checks across Kafka, Spark checkpoint
+and PostgreSQL; a produced bundle passed an isolated restore and duplicate
+replay. The source topic had already expired some records under its previous
+seven-day retention. The 180-day setting applies prospectively and the bundle
+supports checkpoint resume, not replay of expired records. Full P3–P5 recovery
+and owner acceptance remain open.
 The rolling daily holdout is unsuitable as the new candidate's development
 boundary. A separate preregistered cohort starts 2026-12-07 and can first be
 frozen after the 2027-02-05 EOD, provided all 42 sessions and action evidence

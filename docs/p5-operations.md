@@ -151,6 +151,13 @@ stack đến lúc xác minh sink/offset; xem
 [biên bản diễn tập P2](p2-kafka-checkpoint-recovery-20261209.md). Đây chưa phải
 RTO/RPO toàn hệ thống.
 
+Từ 2026-12-10, [bundle P2 đồng bộ](p2-coordinated-backup-20261210.md)
+được tạo mỗi 12 giờ ở điểm Kafka/checkpoint/DB khớp nhau, kèm restore dump
+vào DB tạm và checksum. `p5-backup-capacity` theo dõi cả bundle P2 (review
+sau 180 ngày); `p5-ops-telegram` báo `p2_backup_unverified` nếu chu kỳ lỗi
+hoặc trạng thái quá 14 giờ. Dữ liệu Kafka đã hết hạn trước snapshot không
+thể phát lại; bản ghi đệm offset chỉ dùng trong broker thử nghiệm.
+
 ## Chạy lại kiểm chứng cô lập
 
 ```bash

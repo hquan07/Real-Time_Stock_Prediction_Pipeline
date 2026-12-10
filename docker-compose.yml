@@ -209,7 +209,9 @@ services:
     command:
       - |
         for topic in market_price_raw market_price_validated market_price_dlq; do
-          if [ "$$topic" = market_price_dlq ]; then retention=2592000000; else retention=604800000; fi
+          if [ "$$topic" = market_price_dlq ]; then retention=2592000000;
+          elif [ "$$topic" = market_price_validated ]; then retention=${P2_VALIDATED_RETENTION_MS:-15552000000};
+          else retention=604800000; fi
           kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists \
             --topic "$$topic" --partitions 3 --replication-factor 1 \
             --config "retention.ms=$$retention"
@@ -609,14 +611,41 @@ services:
       - ./backups/p5-operations:/database:ro
       - ./backups/p5-operations:/out:rw
       - ${P3_LOCAL_BACKUP_DIR:-../p3-local-backups}:/p3:ro
+      - ./backups/p2-recovery:/p2:ro
     entrypoint: ["python", "/app/scripts/p5_backup_capacity.py"]
-    command: ["--database-dir", "/database", "--p3-dir", "/p3", "--status-file", "/out/backup-capacity-status.json", "--loop"]
+    command: ["--database-dir", "/database", "--p3-dir", "/p3", "--p2-dir", "/p2", "--status-file", "/out/backup-capacity-status.json", "--loop"]
     healthcheck:
       test: ["CMD", "python", "/app/scripts/p5_backup_capacity.py", "--status-file", "/out/backup-capacity-status.json", "--check"]
       interval: 10m
       timeout: 15s
       retries: 2
       start_period: 2m
+    restart: unless-stopped
+
+  p2-coordinated-backup:
+    profiles: ["p2-backup"]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/p2-backup/Dockerfile
+    image: stock-p2-backup:${IMAGE_TAG:-dev}
+    user: "${P5_BACKUP_UID:-1000}:${P5_BACKUP_GID:-1000}"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups/p2-recovery:/out:rw
+      - spark_checkpoints:/checkpoints:ro
+      - ./packages/pipeline/src/stock_pipeline/ingestion/schema/market_price_v1.avsc:/contract/market_price_v1.avsc:ro
+    command: ["--destination", "/out", "--checkpoint", "/checkpoints/market-price-v1/${PIPELINE_ENV:-dev}", "--bootstrap", "kafka:29092", "--registry-url", "http://schema-registry:8081", "--contract", "/contract/market_price_v1.avsc", "--environment", "${PIPELINE_ENV:-dev}", "--retention-ms", "${P2_VALIDATED_RETENTION_MS:-15552000000}", "--loop"]
+    healthcheck:
+      test: ["CMD", "python", "/app/scripts/p2_coordinated_backup.py", "--destination", "/out", "--check"]
+      interval: 30m
+      timeout: 2m
+      retries: 2
+      start_period: 15m
     restart: unless-stopped
 
   p5-ops-telegram:
@@ -628,10 +657,11 @@ services:
     volumes:
       - ./scripts:/app/scripts:ro
       - ./backups/p5-operations:/out:rw
+      - ./backups/p2-recovery:/p2:ro
       - ./secrets/p3-telegram-bot-token:/run/secrets/p3-telegram-bot-token:ro
       - ./secrets/dashboard/access-token.txt:/run/secrets/p5-ops-access-token:ro
     entrypoint: ["python", "/app/scripts/p5_telegram_watchdog.py"]
-    command: ["--operations-url", "http://dashboard-backend:8000/api/v1/operations", "--dashboard-token-file", "/run/secrets/p5-ops-access-token", "--bot-token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}", "--capacity-file", "/out/backup-capacity-status.json", "--state-file", "/out/p5-telegram-watchdog-state.json", "--health-file", "/out/p5-telegram-watchdog-health.json"]
+    command: ["--operations-url", "http://dashboard-backend:8000/api/v1/operations", "--dashboard-token-file", "/run/secrets/p5-ops-access-token", "--bot-token-file", "/run/secrets/p3-telegram-bot-token", "--chat-id", "${P3_TELEGRAM_CHAT_ID:-}", "--capacity-file", "/out/backup-capacity-status.json", "--p2-backup-status-file", "/p2/p2-backup-status.json", "--state-file", "/out/p5-telegram-watchdog-state.json", "--health-file", "/out/p5-telegram-watchdog-health.json"]
     healthcheck:
       test: ["CMD", "python", "/app/scripts/p5_telegram_watchdog.py", "--health-file", "/out/p5-telegram-watchdog-health.json", "--check-health"]
       interval: 5m

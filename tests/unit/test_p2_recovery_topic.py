@@ -35,6 +35,22 @@ class P2RecoveryTopicTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checksum"):
                 verify_export(root)
 
+    def test_retained_suffix_starts_at_nonzero_offset(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            records = root / "records.jsonl"
+            records.write_text(json.dumps({
+                "partition": 0, "offset": 3, "timestamp_ms": 0,
+                "key": None, "value": base64.b64encode(b"bar").decode(),
+                "headers": [],
+            }) + "\n")
+            (root / "manifest.json").write_text(json.dumps({
+                "schema": SCHEMA, "topic": TOPIC, "retention_ms": 15552000000,
+                "partitions": {"0": {"beginning": 3, "end": 4}},
+                "record_count": 1, "records_sha256": digest(records),
+            }))
+            self.assertEqual(verify_export(root)[1][0]["offset"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()
